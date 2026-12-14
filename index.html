@@ -279,7 +279,7 @@
       Sign in with Google
     </button>
 
-<p style="text-align:center;color:#94a3b8;font-size:13px;margin-top:18px">Only the authorised Google account can access this workspace.<br>Locks after 10 minutes of inactivity.</p>
+<p style="text-align:center;color:#94a3b8;font-size:13px;margin-top:18px">Only the authorised Google account can access this workspace.<br>Locks after 30 minutes of inactivity.</p>
 
   </div>
 </div>
@@ -759,7 +759,7 @@ $("googleLoginBtn").addEventListener("click", async () => {
   } catch (e) { loginAlert(e.message); }
 });
 
-const idleMs = 600000;
+const idleMs = 30 * 60 * 1000;
 let deadline=0, locked=false;
 async function lockWorkspace(){
   if(locked)return;
