@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>e-CFTS V32 | Central File Tracking System — Engineering Department</title>
+<style>
+  :root {
+    --bg: #0b0c10;
+    --surface: #14161d;
+    --surface-2: #1c1f29;
+    --sidebar-bg: linear-gradient(180deg, #1b1714 0%, #12100e 100%);
+    --border: #262a36;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #f97316;
+    --accent-hover: #ea580c;
+    --accent-soft: rgba(249, 115, 22, 0.14);
+    --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.14);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.14);
+    --blue: #3b82f6;
+    --blue-soft: rgba(59, 130, 246, 0.14);
+    --amber: #f59e0b;
+    --radius: 14px;
+    --sidebar-w: 268px;
+  }
+  [data-theme="light"] {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --sidebar-bg: linear-gradient(180deg, #241e1a 0%, #181411 100%);
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); font-size: 13.5px; line-height: 1.45; transition: background 0.2s, color 0.2s; }
+  button { cursor: pointer; font-family: inherit; }
+  input, select, textarea { font-family: inherit; font-size: 13px; }
+  .hidden { display: none !important; }
+  .flex { display: flex; }
+  .items-center { align-items: center; }
+  .justify-between { justify-content: space-between; }
+  .gap-2 { gap: 8px; }
+  .gap-3 { gap: 12px; }
+  .mt-2 { margin-top: 8px; }
+  .mt-3 { margin-top: 12px; }
+  .mb-3 { margin-bottom: 12px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 14px; border-radius: 9px; border: 1px solid transparent;
+    font-weight: 600; font-size: 12.5px; transition: all 0.15s;
+  }
+  .btn-accent { background: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(249,115,22,0.28); }
+  .btn-accent:hover { background: var(--accent-hover); }
+  .btn-green { background: var(--green); color: #052e16; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-outline { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); }
+  .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 7px; }
+  .btn-home {
+    background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(249,115,22,0.35);
+    padding: 7px 12px; border-radius: 9px; font-weight: 700; font-size: 12.5px;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-home:hover { background: var(--accent); color: #fff; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px;
+    border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+  }
+  .badge-green { background: var(--green-soft); color: var(--green); }
+  .badge-red { background: var(--red-soft); color: var(--red); }
+  .badge-orange { background: var(--accent-soft); color: var(--accent); }
+  .badge-blue { background: var(--blue-soft); color: var(--blue); }
+  .badge-muted { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+
+  /* Login Overlay */
+  #loginView {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at top right, #2a180d 0%, #0b0c10 60%);
+    padding: 20px;
+  }
+  .login-card {
+    background: #14161d; border: 1px solid #262a36; color: #f1f5f9;
+    width: 100%; max-width: 430px; border-radius: 18px; padding: 28px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+  }
+  .login-card h1 { font-size: 22px; color: #fff; }
+  .login-card p { color: #94a3b8; font-size: 12.5px; margin-top: 3px; }
+  .lock-pill {
+    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px;
+    background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.35); color: #fca5a5;
+    padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  }
+  .alert-box { padding: 9px 12px; border-radius: 9px; font-size: 12px; margin: 12px 0; }
+  .alert-error { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+  .alert-info { background: rgba(59,130,246,0.15); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+
+  /* Layout */
+  #appView { display: flex; min-height: 100vh; padding: 12px; gap: 14px; }
+  .sidebar {
+    width: var(--sidebar-w); background: var(--sidebar-bg); color: #e2e8f0;
+    border-radius: 18px; border: 1px solid rgba(249,115,22,0.16);
+    display: flex; flex-direction: column; position: sticky; top: 12px;
+    height: calc(100vh - 24px); overflow-y: auto; flex-shrink: 0;
+  }
+  .sb-brand {
+    padding: 18px 16px; border-bottom: 1px solid rgba(255,255,255,0.07);
+    cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  }
+  .sb-brand h2 { font-size: 17px; color: #fff; display: flex; align-items: center; gap: 8px; }
+  .sb-brand small { color: #a8a29e; font-size: 11px; display: block; margin-top: 2px; }
+  .sb-nav { padding: 10px; flex: 1; }
+  .nav-btn {
+    width: 100%; text-align: left; background: transparent; border: none;
+    color: #cbd5e1; padding: 9px 12px; border-radius: 10px; font-size: 13px;
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px;
+    transition: all 0.15s;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
+  .nav-btn.active { background: var(--accent); color: #fff; font-weight: 700; box-shadow: 0 4px 12px rgba(249,115,22,0.3); }
+  .nav-count { background: rgba(255,255,255,0.14); padding: 1px 7px; border-radius: 999px; font-size: 10.5px; }
+  .acc-header {
+    width: 100%; text-align: left; background: rgba(255,255,255,0.03); border: none;
+    color: #d6d3d1; padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .acc-body { padding-left: 6px; }
+  .reg-scroll { max-height: 210px; overflow-y: auto; padding-right: 4px; }
+  .reg-item-btn {
+    width: 100%; text-align: left; background: transparent; border: none; color: #a8a29e;
+    padding: 6px 10px; border-radius: 7px; font-size: 11.5px; margin-bottom: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .reg-item-btn:hover, .reg-item-btn.active { background: rgba(249,115,22,0.18); color: #fff; }
+
+  .sb-footer { padding: 14px; border-top: 1px solid rgba(255,255,255,0.07); }
+  .clock-box {
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(249,115,22,0.2);
+    border-radius: 10px; padding: 8px 10px; text-align: center; margin-bottom: 10px;
+  }
+  .clock-time { font-size: 17px; font-weight: 800; color: var(--accent); letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .clock-date { font-size: 11px; color: #a8a29e; }
+
+  /* Main Area */
+  .main-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .autosave-pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px;
+    border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 11.5px; font-weight: 600;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+  .dot.saving { background: var(--amber); }
+  .dot.off { background: var(--muted); }
+
+  /* Cards & KPIs */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 15px; position: relative; overflow: hidden;
+  }
+  .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  .kpi-val { font-size: 26px; font-weight: 800; margin-top: 5px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px; margin-bottom: 14px;
+  }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .card-header h3 { font-size: 14.5px; font-weight: 700; }
+
+  /* Dashboard Charts Grid */
+  .charts-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 1020px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  /* Bar Chart */
+  .bar-chart {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;
+    height: 195px; padding: 18px 8px 6px; border-bottom: 1px solid var(--border);
+  }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; position: relative; cursor: pointer; }
+  .bar-rect {
+    width: 100%; max-width: 44px; background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
+    border-radius: 8px 8px 3px 3px; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 800; font-size: 12.5px; min-height: 24px;
+    transition: transform 0.15s, filter 0.15s; box-shadow: 0 6px 14px rgba(249,115,22,0.22);
+  }
+  .bar-col:hover .bar-rect { transform: translateY(-3px); filter: brightness(1.1); }
+  .bar-label { font-size: 11px; color: var(--muted); margin-top: 6px; font-weight: 600; text-align: center; }
+  .bar-tip {
+    display: none; position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #fff; border: 1px solid #334155; padding: 6px 9px;
+    border-radius: 8px; font-size: 11px; white-space: nowrap; z-index: 20; pointer-events: none;
+  }
+  .bar-col:hover .bar-tip { display: block; }
+
+  /* Gauge */
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .gauge-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 12px; }
+  .legend-pill {
+    padding: 10px 12px; border-radius: 12px; display: flex; align-items: center; gap: 9px;
+    border: 1px solid var(--border);
+  }
+  .legend-pill.green { background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.3); }
+  .legend-pill.red { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.3); }
+
+  /* Forms & Tables */
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  .form-control {
+    width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text); outline: none;
+  }
+  .form-control:focus { border-color: var(--accent); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th {
+    text-align: left; padding: 9px 10px; color: var(--muted); font-weight: 700;
+    border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface-2);
+  }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:hover td { background: rgba(249,115,22,0.04); }
+
+  /* Modals & Toast */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex;
+    align-items: center; justify-content: center; z-index: 100; padding: 16px;
+  }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    width: 100%; max-width: 540px; max-height: 90vh; overflow-y: auto; padding: 20px;
+  }
+  .code-block {
+    background: #0b0c10; color: #e2e8f0; border: 1px solid var(--border); padding: 12px;
+    border-radius: 10px; font-family: Consolas, monospace; font-size: 11.5px;
+    overflow-x: auto; white-space: pre; max-height: 220px;
+  }
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; background: #1e293b; color: #fff;
+    border: 1px solid var(--accent); padding: 10px 15px; border-radius: 10px;
+    font-size: 12.5px; z-index: 200; box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+  }
+  @media print {
+    .sidebar, .topbar, .no-print { display: none !important; }
+    #appView { padding: 0; }
+    .card { border: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== LOGIN VIEW ==================== -->
+<div id="loginView">
+  <div class="login-card">
+    <div style="text-align:center; margin-bottom:16px;">
+      <h1>e-CFTS V32</h1>
+      <p>Central File Tracking System — Engineering Department</p>
+      <div class="lock-pill">🔒 Cloud access requires authorization</div>
+    </div>
+
+    <div id="loginAlert" class="alert-box hidden"></div>
+
+    <button type="button" id="googleLoginBtn" class="btn btn-accent" style="width:100%; padding:11px; font-size:13.5px;">
+      Sign in with Google
+    </button>
+
+    <div style="text-align:center; color:#64748b; font-size:11.5px; margin:14px 0;">— OR LOGIN WITH FIREBASE PASSWORD —</div>
+
+    <form id="passwordLoginForm">
+      <div class="form-group">
+        <label>Authorized Email</label>
+        <input type="email" id="loginEmail" class="form-control" autocomplete="username" required />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" class="form-control" placeholder="Enter Firebase password" required />
+      </div>
+      <button type="submit" class="btn btn-outline" style="width:100%; padding:9px;">Login with Password</button>
+    </form>
+
+    <div style="text-align:center; color:#64748b; font-size:11.5px; margin:14px 0;">— OFFLINE MODE & CLOUD SETUP —</div>
+
+    <div class="flex gap-2">
+      <button type="button" id="demoModeBtn" class="btn btn-outline" style="flex:1;">Open Offline Workspace</button>
+      <button type="button" id="setupFromLoginBtn" class="btn btn-outline" style="flex:1;">Firebase & Drive Setup</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP VIEW ==================== -->
+<div id="appView" class="hidden">
+  <aside class="sidebar">
+    <div class="sb-brand" onclick="switchTab('dashboard')" title="Go to Dashboard">
+      <div>
+        <h2>🏠 e-CFTS <span style="font-size:11px; color:var(--accent);">V32</span></h2>
+        <small>Central File Tracking System</small>
+      </div>
+    </div>
+
+    <nav class="sb-nav">
+      <button class="nav-btn active" data-tab="dashboard"><span>🏠 Dashboard</span></button>
+
+      <button class="acc-header" onclick="toggleAcc('accFiles')"><span>File Databases</span><span>▾</span></button>
+      <div id="accFiles" class="acc-body">
+        <button class="nav-btn" data-tab="master"><span>Master File DB</span><span class="nav-count" id="cntMaster">0</span></button>
+        <button class="nav-btn" data-tab="closed"><span>Closed Files DB</span><span class="nav-count" id="cntClosed">0</span></button>
+      </div>
+
+      <button class="acc-header" onclick="toggleAcc('accMoves')"><span>Movement Registers</span><span>▾</span></button>
+      <div id="accMoves" class="acc-body">
+        <button class="nav-btn" data-tab="dept"><span>Departmental</span><span class="nav-count" id="cntDept">0</span></button>
+        <button class="nav-btn" data-tab="inter"><span>Inter-Departmental</span><span class="nav-count" id="cntInter">0</span></button>
+      </div>
+
+      <button class="acc-header" onclick="toggleAcc('accRegs')"><span>Office Registers (<span id="cntRegs">18</span>)</span><span>▾</span></button>
+      <div id="accRegs" class="acc-body">
+        <div id="sidebarRegList" class="reg-scroll"></div>
+        <button class="btn btn-outline btn-sm mt-2" style="width:100%;" onclick="addNewRegisterPrompt()">+ Add New Register</button>
+      </div>
+
+      <div style="margin-top:10px;">
+        <button class="nav-btn" data-tab="track"><span>Track & Print Slip</span></button>
+        <button class="nav-btn" data-tab="offices"><span>Offices & Desks</span></button>
+        <button class="nav-btn" data-tab="setup"><span>Firebase & Drive Setup</span></button>
+      </div>
+    </nav>
+
+    <div class="sb-footer">
+      <div class="clock-box">
+        <div class="clock-time" id="liveClock">00:00:00</div>
+        <div class="clock-date" id="liveDate">Loading...</div>
+      </div>
+      <button class="btn btn-accent" id="logoutBtn" style="width:100%;">Log Out</button>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="flex items-center gap-2">
+        <button class="btn-home" onclick="switchTab('dashboard')" title="Back to Dashboard">🏠 Home</button>
+        <strong id="pageTitle" style="font-size:15px;">Dashboard</strong>
+      </div>
+      <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+        <div class="autosave-pill" title="Automatic save every 2.5 seconds">
+          <span class="dot" id="asDot"></span>
+          <span id="asText">Auto-Saved</span>
+          <input type="checkbox" id="asToggle" checked style="accent-color:var(--accent); cursor:pointer;" />
+        </div>
+        <span class="badge badge-orange" id="badgeMode">Offline</span>
+        <span class="badge badge-blue" id="badgeDrive">Drive: Unconfigured</span>
+        <button class="btn btn-outline btn-sm" id="themeBtn" onclick="toggleTheme()">☀️ / 🌙</button>
+        <button class="btn btn-outline btn-sm" onclick="syncNow()">Sync</button>
+      </div>
+    </header>
+
+    <!-- DASHBOARD TAB -->
+    <section id="tab-dashboard" class="tab-section">
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Total Master Files</div><div class="kpi-val" id="kpiTotal">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Active Files</div><div class="kpi-val" style="color:var(--green);" id="kpiActive">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Currently Out</div><div class="kpi-val" style="color:var(--accent);" id="kpiOut">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Closed Files</div><div class="kpi-val" style="color:var(--red);" id="kpiClosed">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Office Registers</div><div class="kpi-val" style="color:var(--blue);" id="kpiRegs">18</div></div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>File Movements by Office / Desk</h3>
+              <div style="font-size:11.5px; color:var(--muted);">Numbers inside bars • Hover for File Nos • Click bar to filter table</div>
+            </div>
+            <button class="btn btn-outline btn-sm hidden" id="clearBarFilterBtn" onclick="clearBarFilter()">Clear Filter</button>
+          </div>
+          <div class="bar-chart" id="barChart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>File Return Status</h3>
+              <div style="font-size:11.5px; color:var(--muted);">Returned (Green) vs Non-Returned (Red)</div>
+            </div>
+            <span class="badge badge-green">Live</span>
+          </div>
+          <div class="gauge-wrap">
+            <svg id="returnGaugeSvg" viewBox="0 0 260 155" width="250" height="148" style="overflow:visible;">
+              <g id="gaugeBars"></g>
+              <text id="gaugePct" x="130" y="114" text-anchor="middle" fill="currentColor" font-size="30" font-weight="800">0%</text>
+              <text x="130" y="135" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="600">Returned Rate</text>
+            </svg>
+            <div class="gauge-legend">
+              <div class="legend-pill green">
+                <span class="dot" style="background:var(--green);"></span>
+                <div><div style="font-size:11px; color:var(--green); font-weight:700;">Returned</div><div style="font-size:18px; font-weight:800;" id="legRet">0</div></div>
+              </div>
+              <div class="legend-pill red">
+                <span class="dot" style="background:var(--red);"></span>
+                <div><div style="font-size:11px; color:var(--red); font-weight:700;">Non-Returned</div><div style="font-size:18px; font-weight:800;" id="legOut">0</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 id="recentTitle">Recent File Movements</h3>
+          <button class="btn btn-accent btn-sm" onclick="openFileModal()">+ New Master File</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>File No.</th><th>Register</th><th>Sent By</th><th>Sent To</th><th>Sent Date</th><th>Return Date</th><th>Purpose</th><th>Status</th><th>Remarks</th></tr></thead>
+            <tbody id="recentBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MASTER FILE DB -->
+    <section id="tab-master" class="tab-section hidden">
+      <div class="card">
+        <div class="card-header">
+          <h3>Master File Database (All Files — Active & Closed)</h3>
+          <div class="flex gap-2">
+            <button class="btn btn-outline btn-sm" onclick="exportMasterCSV('all')">Export CSV</button>
+            <button class="btn btn-accent btn-sm" onclick="openFileModal()">+ New Master File</button>
+          </div>
+        </div>
+        <div class="flex justify-between items-center gap-2 mb-3" style="flex-wrap:wrap;">
+          <div class="flex gap-2">
+            <button class="btn btn-sm btn-accent" data-mfilter="all" onclick="setMasterFilter('all', this)">All</button>
+            <button class="btn btn-sm btn-outline" data-mfilter="Active" onclick="setMasterFilter('Active', this)">Active</button>
+            <button class="btn btn-sm btn-outline" data-mfilter="Closed" onclick="setMasterFilter('Closed', this)">Closed</button>
+          </div>
+          <input id="masterSearch" class="form-control" style="max-width:260px;" placeholder="Search File No. or Subject..." oninput="renderMasterTable()" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>File No.</th><th>Subject</th><th>Entry Type & Date</th><th>Status & Location</th><th>Drive Scan</th><th>Remarks</th><th>Actions</th></tr></thead>
+            <tbody id="masterBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLOSED FILES DB -->
+    <section id="tab-closed" class="tab-section hidden">
+      <div class="card">
+        <div class="card-header">
+          <h3>Closed Files Database</h3>
+          <button class="btn btn-outline btn-sm" onclick="exportMasterCSV('closed')">Export Closed CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>File No.</th><th>Subject</th><th>Created Date</th><th>Closed Date & Time</th><th>Almirah / Bundle</th><th>Closing Remarks</th><th>Actions</th></tr></thead>
+            <tbody id="closedBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEPARTMENTAL MOVEMENT -->
+    <section id="tab-dept" class="tab-section hidden">
+      <div class="card">
+        <div class="card-header">
+          <h3>New Departmental Movement (Engineering Office & JEs)</h3>
+          <button class="btn btn-outline btn-sm" onclick="openFileModal()">+ Create New File</button>
+        </div>
+        <form id="deptForm" class="form-grid">
+          <div class="form-group"><label>Active File *</label><select id="deptFile" class="form-control" required></select></div>
+          <div class="form-group"><label>Sent By *</label><input id="deptBy" class="form-control" required /></div>
+          <div class="form-group"><label>Sent To (JE / Desk) *</label><div class="flex gap-2"><select id="deptTo" class="form-control" required></select><button type="button" class="btn btn-outline btn-sm" onclick="quickAddOffice('departmental')">+</button></div></div>
+          <div class="form-group"><label>Sent Date *</label><input type="date" id="deptDate" class="form-control" required /></div>
+          <div class="form-group"><label>Return Date</label><input type="date" id="deptRet" class="form-control" /></div>
+          <div class="form-group"><label>Purpose *</label><input id="deptPurpose" class="form-control" placeholder="Estimate / Site Verification" required /></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>Remarks</label><input id="deptRemarks" class="form-control" placeholder="Remarks..." /></div>
+          <div><button type="submit" class="btn btn-accent">Save Departmental Movement</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>Departmental Movement Register</h3><button class="btn btn-outline btn-sm" onclick="exportMoveCSV('Departmental')">Export CSV</button></div>
+        <div class="table-wrap"><table><thead><tr><th>File</th><th>Sent By</th><th>Sent To</th><th>Sent Date</th><th>Return Date</th><th>Purpose</th><th>Status</th><th>Remarks</th><th>Action</th></tr></thead><tbody id="deptBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- INTER-DEPARTMENTAL MOVEMENT -->
+    <section id="tab-inter" class="tab-section hidden">
+      <div class="card">
+        <div class="card-header">
+          <h3>New Inter-Departmental Movement</h3>
+          <button class="btn btn-outline btn-sm" onclick="openFileModal()">+ Create New File</button>
+        </div>
+        <form id="interForm" class="form-grid">
+          <div class="form-group"><label>Active File *</label><select id="interFile" class="form-control" required></select></div>
+          <div class="form-group"><label>Sent By *</label><input id="interBy" class="form-control" required /></div>
+          <div class="form-group"><label>Sent To (Office) *</label><div class="flex gap-2"><select id="interTo" class="form-control" required></select><button type="button" class="btn btn-outline btn-sm" onclick="quickAddOffice('interDepartmental')">+</button></div></div>
+          <div class="form-group"><label>Sent Date *</label><input type="date" id="interDate" class="form-control" required /></div>
+          <div class="form-group"><label>Return Date</label><input type="date" id="interRet" class="form-control" /></div>
+          <div class="form-group"><label>Purpose *</label><input id="interPurpose" class="form-control" placeholder="Approval / Audit / Store" required /></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>Remarks</label><input id="interRemarks" class="form-control" placeholder="Remarks..." /></div>
+          <div><button type="submit" class="btn btn-accent">Save Inter-Dept Movement</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>Inter-Departmental Movement Register</h3><button class="btn btn-outline btn-sm" onclick="exportMoveCSV('Inter-Departmental')">Export CSV</button></div>
+        <div class="table-wrap"><table><thead><tr><th>File</th><th>Sent By</th><th>Sent To</th><th>Sent Date</th><th>Return Date</th><th>Purpose</th><th>Status</th><th>Remarks</th><th>Action</th></tr></thead><tbody id="interBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- OFFICE REGISTERS VIEW -->
+    <section id="tab-register" class="tab-section hidden">
+      <div class="card no-print">
+        <div class="card-header">
+          <div class="flex items-center gap-2" style="flex-wrap:wrap;">
+            <strong style="color:var(--accent);">Select Register:</strong>
+            <select id="regSwitcher" class="form-control" style="max-width:420px;" onchange="selectRegister(this.value)"></select>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn btn-outline btn-sm" onclick="exportActiveRegCSV()">Export CSV</button>
+            <button class="btn btn-outline btn-sm" onclick="window.print()">Print Register</button>
+          </div>
+        </div>
+        <form id="regEntryForm" class="form-grid">
+          <div class="form-group"><label>Entry Date & Time *</label><input type="datetime-local" id="reDateTime" class="form-control" required /></div>
+          <div class="form-group"><label>Ref / File No.</label><input id="reRef" class="form-control" /></div>
+          <div class="form-group"><label>Particulars / Description *</label><input id="reDesc" class="form-control" placeholder="Entry details..." required /></div>
+          <div class="form-group"><label>Concerned Person / JE *</label><input id="rePerson" class="form-control" required /></div>
+          <div class="form-group"><label>Qty / Detail</label><input id="reQty" class="form-control" /></div>
+          <div class="form-group"><label>Status</label><select id="reStatus" class="form-control"><option>Recorded</option><option>Pending</option><option>Verified</option><option>Completed</option></select></div>
+          <div class="form-group" style="grid-column:1/-1;"><label>Remarks</label><input id="reRemarks" class="form-control" placeholder="Remarks..." /></div>
+          <div><button type="submit" class="btn btn-accent">Add Register Entry</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3 id="activeRegTitle">Register Ledger</h3></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date & Time</th><th>Ref / File No.</th><th>Particulars</th><th>Concerned Person</th><th>Qty / Detail</th><th>Status</th><th>Remarks</th><th class="no-print">Action</th></tr></thead>
+            <tbody id="regLedgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRACK & PRINT SLIP -->
+    <section id="tab-track" class="tab-section hidden">
+      <div class="card no-print">
+        <div class="card-header"><h3>Track File & Print Slip</h3><button class="btn btn-accent btn-sm" onclick="window.print()">Print Slip</button></div>
+        <select id="trackSelect" class="form-control" onchange="renderTrack()"></select>
+      </div>
+      <div id="trackOut"></div>
+    </section>
+
+    <!-- OFFICES MANAGER -->
+    <section id="tab-offices" class="tab-section hidden">
+      <div class="form-grid">
+        <div class="card">
+          <div class="card-header"><h3>Departmental JEs & Desks</h3></div>
+          <div class="flex gap-2 mb-3"><input id="addDeptInp" class="form-control" placeholder="New JE / Desk..." /><button class="btn btn-accent btn-sm" onclick="addOfficeMgr('departmental')">Add</button></div>
+          <ul id="deptMgrList" style="list-style:none;"></ul>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>Inter-Departmental Offices</h3></div>
+          <div class="flex gap-2 mb-3"><input id="addInterInp" class="form-control" placeholder="New Office..." /><button class="btn btn-accent btn-sm" onclick="addOfficeMgr('interDepartmental')">Add</button></div>
+          <ul id="interMgrList" style="list-style:none;"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- FIREBASE & DRIVE SETUP -->
+    <section id="tab-setup" class="tab-section hidden">
+      <div class="card">
+        <div class="card-header"><h3>Firebase & Google Drive Configuration</h3></div>
+        <div class="form-group">
+          <label>Quick Paste raw `firebaseConfig` (Auto-fills fields)</label>
+          <textarea id="rawFb" class="form-control" rows="2" placeholder="apiKey: '...', authDomain: '...', projectId: '...', appId: '...'"></textarea>
+          <button class="btn btn-outline btn-sm mt-2" onclick="parseRawFb()">Auto-Fill</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>apiKey</label><input id="cfgApiKey" class="form-control" /></div>
+          <div class="form-group"><label>authDomain</label><input id="cfgAuthDomain" class="form-control" /></div>
+          <div class="form-group"><label>projectId</label><input id="cfgProjectId" class="form-control" /></div>
+          <div class="form-group"><label>appId</label><input id="cfgAppId" class="form-control" /></div>
+        </div>
+        <div class="form-group mt-2"><label>Google Apps Script Web App URL (Auto Google Drive Upload)</label><input id="cfgDriveUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec" /></div>
+        <div class="flex gap-2 mt-2">
+          <button class="btn btn-accent" onclick="saveCloudConfig()">Save Config</button>
+          <button class="btn btn-outline" onclick="clearCloudConfig()">Clear Config</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>Firestore Security Rules</h3><button class="btn btn-outline btn-sm" onclick="copyEl('rulesPre')">Copy</button></div>
+        <p>For a new Firebase project, replace REPLACE_WITH_OWNER_FIREBASE_UID with your account UID from Firebase Authentication before publishing these rules.</p>
+        <pre class="code-block" id="rulesPre">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /cfts_v32/main_state {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == "REPLACE_WITH_OWNER_FIREBASE_UID";
+    }
+  }
+}</pre>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- FILE MODAL -->
+<div id="fileModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="card-header"><h3 id="fmTitle">New Master File</h3><button class="btn btn-outline btn-sm" onclick="closeModal('fileModal')">✕</button></div>
+    <form id="fileForm">
+      <input type="hidden" id="fmId" />
+      <div class="form-grid">
+        <div class="form-group"><label>File No. *</label><input id="fmNo" class="form-control" required /></div>
+        <div class="form-group"><label>Entry Type</label><select id="fmType" class="form-control"><option>Created New</option><option>Received / Diary Entry</option></select></div>
+      </div>
+      <div class="form-group"><label>Subject *</label><input id="fmSub" class="form-control" required /></div>
+      <div class="form-group"><label>Date & Time *</label><input type="datetime-local" id="fmDt" class="form-control" required /></div>
+      <div class="form-group"><label>Attach Scanned PDF / Photo (Auto Drive Upload)</label><input type="file" id="fmFile" class="form-control" accept=".pdf,image/*" /></div>
+      <div class="form-group"><label>Remarks</label><textarea id="fmRem" class="form-control" rows="2"></textarea></div>
+      <div class="flex justify-between mt-3"><button type="button" class="btn btn-outline" onclick="closeModal('fileModal')">Cancel</button><button type="submit" class="btn btn-accent">Save File</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- CLOSE MODAL -->
+<div id="closeModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="card-header"><h3>Mark File Closed</h3><button class="btn btn-outline btn-sm" onclick="closeModal('closeModal')">✕</button></div>
+    <form id="closeForm">
+      <input type="hidden" id="clId" />
+      <div class="form-group"><label>Almirah / Bundle No. *</label><input id="clAlm" class="form-control" required /></div>
+      <div class="form-group"><label>Closed Date & Time *</label><input type="datetime-local" id="clDt" class="form-control" required /></div>
+      <div class="form-group"><label>Closing Remarks</label><input id="clRem" class="form-control" /></div>
+      <div class="flex justify-between mt-3"><button type="button" class="btn btn-outline" onclick="closeModal('closeModal')">Cancel</button><button type="submit" class="btn btn-red">Confirm Close</button></div>
+    </form>
+  </div>
+</div>
+
+<input type="file" id="quickUploadInp" class="hidden" accept=".pdf,image/*" />
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const LS_STATE = "ecfts_v32_gh_state_v1";
+const LS_CFG = "ecfts_v32_gh_cfg_v1";
+
+let appMode = "demo";
+let fbMod = null, fbAuth = null, fbDb = null;
+let dirty = false;
+let state = {
+  files: [],
+  offices: { departmental: [], interDepartmental: [] },
+  registers: [],
+  activeRegId: null,
+  masterFilter: "all",
+  barFilterOffice: null
+};
+let quickUploadTarget = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+const nowISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const fmtDT = s => s ? s.replace("T", " ") : "—";
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  setTimeout(() => t.classList.add("hidden"), 2800);
+}
+function loginAlert(msg, type="error") {
+  const b = $("loginAlert"); b.className = "alert-box alert-" + type; b.textContent = msg; b.classList.remove("hidden");
+}
+
+function getCfg() { try { return JSON.parse(localStorage.getItem(LS_CFG) || "{}"); } catch { return {}; } }
+function hasFbCfg(c) { return !!(c && c.apiKey && c.authDomain && c.projectId && c.appId); }
+
+async function loadFirebaseSDK() {
+  if (fbMod) return fbMod;
+  const appM = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const authM = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+  const fsM = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  fbMod = { ...appM, ...authM, ...fsM };
+  return fbMod;
+}
+
+async function ensureFirebase() {
+  const cfg = getCfg();
+  if (!hasFbCfg(cfg)) return false;
+  const m = await loadFirebaseSDK();
+  if (!fbAuth) {
+    const app = m.initializeApp({ apiKey: cfg.apiKey, authDomain: cfg.authDomain, projectId: cfg.projectId, appId: cfg.appId });
+    fbAuth = m.getAuth(app);
+    fbDb = m.getFirestore(app);
+  }
+  return true;
+}
+
+// Auth Buttons
+async function enterCloudWorkspace(signIn) {
+  try {
+    if (!(await ensureFirebase())) {
+      loginAlert("Save your Firebase configuration in Firebase & Drive Setup first.");
+      return;
+    }
+    await signIn();
+    appMode = "firebase";
+    await enterApp();
+  } catch (error) {
+    appMode = "demo";
+    if (fbAuth?.currentUser) await fbMod.signOut(fbAuth);
+    loginAlert(error.message);
+  }
+}
+
+$("googleLoginBtn").addEventListener("click", () => enterCloudWorkspace(() => {
+  const provider = new fbMod.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  return fbMod.signInWithPopup(fbAuth, provider);
+}));
+
+$("passwordLoginForm").addEventListener("submit", e => {
+  e.preventDefault();
+  return enterCloudWorkspace(() => fbMod.signInWithEmailAndPassword(
+    fbAuth, $("loginEmail").value.trim(), $("loginPassword").value
+  ));
+});
+
+$("demoModeBtn").addEventListener("click", () => { appMode = "demo"; enterApp(); });
+$("setupFromLoginBtn").addEventListener("click", async () => { appMode = "demo"; await enterApp(); switchTab("setup"); });
+$("logoutBtn").addEventListener("click", async () => {
+  if (dirty && !(await saveAll())) return;
+  if (appMode === "firebase" && fbAuth) await fbMod.signOut(fbAuth);
+  location.reload();
+});
+
+// Storage & Auto-Save (Every 2.5s)
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(LS_STATE);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.files) state.files = parsed.files;
+      if (parsed.offices) state.offices = parsed.offices;
+      if (parsed.registers) state.registers = parsed.registers;
+    }
+  } catch {}
+}
+
+async function saveAll(silent = false) {
+  const { files, offices, registers } = state;
+  if (appMode === "firebase" && fbDb) {
+    try {
+      await fbMod.setDoc(fbMod.doc(fbDb, "cfts_v32", "main_state"), {
+        files, offices, registers, updatedAt: nowISO()
+      });
+    } catch (error) {
+      if (!silent) toast("Cloud Sync Error: " + error.message);
+      return false;
+    }
+  } else {
+    try {
+      localStorage.setItem(LS_STATE, JSON.stringify({ files, offices, registers }));
+    } catch (error) {
+      if (!silent) toast("Local Save Error: " + error.message);
+      return false;
+    }
+  }
+  dirty = false;
+  return true;
+}
+
+async function loadWorkspace() {
+  state.files = [];
+  state.offices = { departmental: [], interDepartmental: [] };
+  state.registers = [];
+  state.activeRegId = null;
+  dirty = false;
+  if (appMode !== "firebase") {
+    loadLocal();
+  } else {
+    const snap = await fbMod.getDocFromServer(fbMod.doc(fbDb, "cfts_v32", "main_state"));
+    const data = snap.data();
+    if (data?.files) state.files = data.files;
+    if (data?.offices) state.offices = data.offices;
+    if (data?.registers) state.registers = data.registers;
+  }
+  state.activeRegId = state.registers[0]?.id ?? null;
+}
+
+setInterval(async () => {
+  if (!$("asToggle").checked) {
+    $("asDot").className = "dot off"; $("asText").textContent = "Auto-Save OFF"; return;
+  }
+  if (dirty) {
+    $("asDot").className = "dot saving"; $("asText").textContent = "Saving...";
+    if (!(await saveAll(true))) {
+      $("asDot").className = "dot off";
+      $("asText").textContent = "Save failed";
+      return;
+    }
+    const t = new Date().toTimeString().slice(0, 8);
+    $("asDot").className = "dot"; $("asText").textContent = "Auto-Saved " + t;
+  }
+}, 2500);
+
+function markDirty() { dirty = true; }
+
+async function enterApp() {
+  await loadWorkspace();
+  $("loginView").classList.add("hidden");
+  $("appView").classList.remove("hidden");
+  const cfg = getCfg();
+  $("badgeMode").textContent = appMode === "firebase" ? "Firebase Live" : "Offline";
+  $("badgeMode").className = appMode === "firebase" ? "badge badge-green" : "badge badge-orange";
+  $("badgeDrive").textContent = cfg.driveUrl ? "Auto Drive Ready" : "Drive: Unconfigured";
+  $("cfgApiKey").value = cfg.apiKey || ""; $("cfgAuthDomain").value = cfg.authDomain || "";
+  $("cfgProjectId").value = cfg.projectId || ""; $("cfgAppId").value = cfg.appId || "";
+  $("cfgDriveUrl").value = cfg.driveUrl || "";
+  $("deptDate").value = todayISO(); $("interDate").value = todayISO(); $("reDateTime").value = nowISO();
+  renderAll();
+}
+
+// Clock & Theme
+setInterval(() => {
+  const n = new Date();
+  $("liveClock").textContent = n.toTimeString().slice(0, 8);
+  $("liveDate").textContent = n.toLocaleDateString("en-IN", { weekday:"short", day:"2-digit", month:"short", year:"numeric" });
+}, 1000);
+
+window.toggleTheme = () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+};
+window.toggleAcc = id => $(id).classList.toggle("hidden");
+
+// Navigation
+const TITLES = { dashboard:"Dashboard", master:"Master File DB", closed:"Closed Files DB", dept:"Departmental Register", inter:"Inter-Departmental Register", register:"Office Register", track:"Track File & Print Slip", offices:"Offices & Desks", setup:"Firebase & Drive Setup" };
+window.switchTab = tab => {
+  document.querySelectorAll(".tab-section").forEach(s => s.classList.add("hidden"));
+  $("tab-" + tab).classList.remove("hidden");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  $("pageTitle").textContent = TITLES[tab] || "e-CFTS";
+  if (tab === "track") renderTrack();
+};
+document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+// Render Everything
+function renderAll() {
+  renderKPIsAndCharts();
+  renderRecent();
+  renderMasterTable();
+  renderClosedTable();
+  renderDropdowns();
+  renderMovements();
+  renderRegistersSidebar();
+  renderActiveRegister();
+  renderOfficesMgr();
+  renderTrack();
+}
+
+function renderKPIsAndCharts() {
+  const total = state.files.length;
+  const closed = state.files.filter(f => f.status === "Closed").length;
+  const active = total - closed;
+  let retCnt = 0, outCnt = 0;
+  const byOffice = {};
+
+  state.files.forEach(f => {
+    (f.history || []).forEach(h => {
+      if (h.status === "Returned") retCnt++;
+      if (h.status === "Out") outCnt++;
+      const k = (h.sentTo || "Other").replace("Junior Engineer ", "JE ");
+      if (!byOffice[k]) byOffice[k] = [];
+      byOffice[k].push(f.fileNo);
+    });
+  });
+
+  $("kpiTotal").textContent = total; $("kpiActive").textContent = active;
+  $("kpiOut").textContent = outCnt; $("kpiClosed").textContent = closed;
+  $("kpiRegs").textContent = state.registers.length;
+  $("cntMaster").textContent = total; $("cntClosed").textContent = closed;
+  $("cntRegs").textContent = state.registers.length;
+
+  let dCnt = 0, iCnt = 0;
+  state.files.forEach(f => (f.history || []).forEach(h => { if (h.register === "Departmental") dCnt++; if (h.register === "Inter-Departmental") iCnt++; }));
+  $("cntDept").textContent = dCnt; $("cntInter").textContent = iCnt;
+
+  // Bar Chart (Numbers inside bars)
+  const entries = Object.entries(byOffice).slice(0, 7);
+  const maxVal = Math.max(1, ...entries.map(e => e[1].length));
+  $("barChart").innerHTML = entries.length ? entries.map(([office, fileNos]) => {
+    const pct = Math.max(22, Math.round((fileNos.length / maxVal) * 100));
+    const shortName = office.length > 14 ? office.slice(0, 13) + "…" : office;
+    return `
+      <div class="bar-col" onclick="filterByBar('${esc(office)}')">
+        <div class="bar-tip"><strong>${esc(office)}</strong><br/>${fileNos.map(esc).join(", ")}</div>
+        <div class="bar-rect" style="height:${pct}%;">${fileNos.length}</div>
+        <div class="bar-label">${esc(shortName)}</div>
+      </div>
+    `;
+  }).join("") : `<div style="color:var(--muted); margin:auto;">No movements yet</div>`;
+
+  // Uniform 25-bar Semi-Circular Gauge (Green = Returned, Red = Non-Returned)
+  const totalMoves = retCnt + outCnt;
+  const rate = totalMoves ? Math.round((retCnt / totalMoves) * 100) : 0;
+  const N = 25;
+  const greenBars = totalMoves ? Math.round((retCnt / totalMoves) * N) : 0;
+  let barsSvg = "";
+  for (let i = 0; i < N; i++) {
+    const angle = -90 + (i * 180) / (N - 1);
+    const fill = totalMoves === 0 ? "#334155" : (i < greenBars ? "#22c55e" : "#ef4444");
+    barsSvg += `<rect x="126.5" y="18" width="7" height="26" rx="3.5" fill="${fill}" transform="rotate(${angle} 130 122)" />`;
+  }
+  $("gaugeBars").innerHTML = barsSvg;
+  $("gaugePct").textContent = rate + "%";
+  $("legRet").textContent = retCnt;
+  $("legOut").textContent = outCnt;
+}
+
+window.filterByBar = office => {
+  state.barFilterOffice = office;
+  $("clearBarFilterBtn").classList.remove("hidden");
+  $("recentTitle").textContent = "Movements Filtered: " + office;
+  renderRecent();
+};
+window.clearBarFilter = () => {
+  state.barFilterOffice = null;
+  $("clearBarFilterBtn").classList.add("hidden");
+  $("recentTitle").textContent = "Recent File Movements";
+  renderRecent();
+};
+
+function renderRecent() {
+  const rows = [];
+  state.files.forEach(f => (f.history || []).forEach(h => {
+    const k = (h.sentTo || "").replace("Junior Engineer ", "JE ");
+    if (state.barFilterOffice && k !== state.barFilterOffice) return;
+    rows.push({ ...h, fileNo: f.fileNo });
+  }));
+  rows.sort((a, b) => (b.sentDate || "").localeCompare(a.sentDate || ""));
+  $("recentBody").innerHTML = rows.slice(0, 12).map(r => `
+    <tr>
+      <td><strong>${esc(r.fileNo)}</strong></td>
+      <td><span class="badge badge-muted">${esc(r.register)}</span></td>
+      <td>${esc(r.sentBy)}</td><td>${esc(r.sentTo)}</td><td>${esc(r.sentDate)}</td><td>${esc(r.returnDate || "—")}</td>
+      <td>${esc(r.purpose)}</td>
+      <td><span class="badge ${r.status==='Returned'?'badge-green':'badge-red'}">${esc(r.status)}</span></td>
+      <td>${esc(r.remarks || "—")}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">No movements found.</td></tr>`;
+}
+
+window.setMasterFilter = (val, btn) => {
+  state.masterFilter = val;
+  document.querySelectorAll("[data-mfilter]").forEach(b => b.className = "btn btn-sm " + (b === btn ? "btn-accent" : "btn-outline"));
+  renderMasterTable();
+};
+
+function renderMasterTable() {
+  const q = ($("masterSearch").value || "").toLowerCase();
+  const list = state.files.filter(f => (state.masterFilter === "all" || f.status === state.masterFilter) && (!q || f.fileNo.toLowerCase().includes(q) || f.subject.toLowerCase().includes(q)));
+  $("masterBody").innerHTML = list.map(f => {
+    const atts = (f.attachments || []).map(a => `<a href="${esc(a.url)}" target="_blank" class="badge badge-blue" style="text-decoration:none;">📄 ${esc(a.name)}</a>`).join(" ");
+    return `<tr>
+      <td><strong>${esc(f.fileNo)}</strong></td>
+      <td>${esc(f.subject)}</td>
+      <td><span class="badge badge-muted">${esc(f.entryType)}</span><div style="font-size:11px; color:var(--muted);">${fmtDT(f.createdAt)}</div></td>
+      <td><span class="badge ${f.status==='Closed'?'badge-red':'badge-green'}">${f.status}</span><div style="font-size:11px; color:var(--muted);">${esc(f.currentLocation)}</div></td>
+      <td>${atts || '<span style="color:var(--muted);">—</span>'}<div><button class="btn btn-outline btn-sm mt-2" onclick="triggerUpload('${f.id}')">+ Upload</button></div></td>
+      <td>${esc(f.remarks || "—")}</td>
+      <td style="white-space:nowrap;">
+        <button class="btn btn-outline btn-sm" onclick="openTrack('${f.id}')">Track</button>
+        ${f.status === "Active" ? `<button class="btn btn-red btn-sm" onclick="openCloseModal('${f.id}')">Close</button>` : `<button class="btn btn-green btn-sm" onclick="reopenFile('${f.id}')">Reopen</button>`}
+      </td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="7" style="text-align:center; color:var(--muted);">No files.</td></tr>`;
+}
+
+function renderClosedTable() {
+  const list = state.files.filter(f => f.status === "Closed");
+  $("closedBody").innerHTML = list.map(f => `
+    <tr>
+      <td><strong>${esc(f.fileNo)}</strong></td><td>${esc(f.subject)}</td><td>${fmtDT(f.createdAt)}</td>
+      <td><strong>${fmtDT(f.closedAt)}</strong></td><td><span class="badge badge-muted">${esc(f.almirahNo)}</span></td>
+      <td>${esc(f.closingRemarks || "—")}</td>
+      <td><button class="btn btn-green btn-sm" onclick="reopenFile('${f.id}')">Reopen</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="7" style="text-align:center; color:var(--muted);">No closed files.</td></tr>`;
+}
+
+function renderDropdowns() {
+  const act = state.files.filter(f => f.status === "Active");
+  const opts = act.map(f => `<option value="${f.id}">${esc(f.fileNo)} — ${esc(f.subject)}</option>`).join("") || `<option value="">No Active Files</option>`;
+  $("deptFile").innerHTML = opts; $("interFile").innerHTML = opts;
+  $("deptTo").innerHTML = state.offices.departmental.map(o => `<option>${esc(o)}</option>`).join("");
+  $("interTo").innerHTML = state.offices.interDepartmental.map(o => `<option>${esc(o)}</option>`).join("");
+  $("trackSelect").innerHTML = state.files.map(f => `<option value="${f.id}">${esc(f.fileNo)} — ${esc(f.subject)} [${f.status}]</option>`).join("");
+}
+
+function renderMovements() {
+  const draw = (reg, tid) => {
+    const rows = [];
+    state.files.forEach(f => (f.history || []).forEach(h => { if (h.register === reg) rows.push({ ...h, fileNo: f.fileNo, fid: f.id }); }));
+    $(tid).innerHTML = rows.map(r => `
+      <tr>
+        <td><strong>${esc(r.fileNo)}</strong></td><td>${esc(r.sentBy)}</td><td>${esc(r.sentTo)}</td>
+        <td>${esc(r.sentDate)}</td><td>${esc(r.returnDate || "—")}</td><td>${esc(r.purpose)}</td>
+        <td><span class="badge ${r.status==='Returned'?'badge-green':'badge-red'}">${esc(r.status)}</span></td>
+        <td>${esc(r.remarks || "—")}</td>
+        <td>${r.status==='Out' ? `<button class="btn btn-green btn-sm" onclick="markReturned('${r.fid}','${r.id}')">Return</button>` : 'Done'}</td>
+      </tr>
+    `).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">No entries.</td></tr>`;
+  };
+  draw("Departmental", "deptBody"); draw("Inter-Departmental", "interBody");
+}
+
+// Office Registers
+function renderRegistersSidebar() {
+  $("sidebarRegList").innerHTML = state.registers.map((r, i) => `
+    <button class="reg-item-btn ${r.id === state.activeRegId ? 'active' : ''}" onclick="selectRegister('${r.id}')" title="${esc(r.name)}">${i+1}. ${esc(r.name)}</button>
+  `).join("");
+  $("regSwitcher").innerHTML = state.registers.map((r, i) => `<option value="${r.id}" ${r.id===state.activeRegId?'selected':''}>${i+1}. ${esc(r.name)}</option>`).join("");
+}
+
+window.selectRegister = id => {
+  state.activeRegId = id;
+  switchTab("register");
+  renderRegistersSidebar();
+  renderActiveRegister();
+};
+
+function renderActiveRegister() {
+  const reg = state.registers.find(r => r.id === state.activeRegId) || state.registers[0];
+  if (!reg) {
+    $("activeRegTitle").textContent = "Register Ledger";
+    $("regLedgerBody").innerHTML = '<tr><td colspan="8">Add a register to start recording entries.</td></tr>';
+    return;
+  }
+  $("activeRegTitle").textContent = reg.name + " (" + reg.entries.length + " Entries)";
+  $("regLedgerBody").innerHTML = reg.entries.map((e, idx) => `
+    <tr>
+      <td>${fmtDT(e.dt)}</td><td><strong>${esc(e.ref || "—")}</strong></td><td>${esc(e.desc)}</td>
+      <td>${esc(e.person)}</td><td>${esc(e.qty || "—")}</td>
+      <td><span class="badge badge-blue">${esc(e.status)}</span></td><td>${esc(e.remarks || "—")}</td>
+      <td class="no-print"><button class="btn btn-red btn-sm" onclick="delRegEntry(${idx})">Del</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="8" style="text-align:center; color:var(--muted);">Is register mein abhi koi entry nahi hai. Upar form se nayi entry add karein.</td></tr>`;
+}
+
+$("regEntryForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const reg = state.registers.find(r => r.id === state.activeRegId);
+  if (!reg) return;
+  reg.entries.unshift({
+    dt: $("reDateTime").value, ref: $("reRef").value.trim(), desc: $("reDesc").value.trim(),
+    person: $("rePerson").value.trim(), qty: $("reQty").value.trim(), status: $("reStatus").value, remarks: $("reRemarks").value.trim()
+  });
+  e.target.reset(); $("reDateTime").value = nowISO();
+  markDirty(); renderActiveRegister(); toast("Register entry saved!");
+});
+window.delRegEntry = idx => {
+  const reg = state.registers.find(r => r.id === state.activeRegId);
+  if (!reg || !confirm("Delete entry?")) return;
+  reg.entries.splice(idx, 1); markDirty(); renderActiveRegister();
+};
+window.addNewRegisterPrompt = () => {
+  const name = prompt("Naye Register ka naam likhein:");
+  if (!name || !name.trim()) return;
+  const id = "reg_" + Date.now();
+  state.registers.push({ id, name: name.trim(), entries: [] });
+  markDirty(); selectRegister(id); toast("New register added!");
+};
+
+// Movement & File Form Submissions
+function submitMove(e, reg, p) {
+  e.preventDefault();
+  const f = state.files.find(x => x.id === $(p + "File").value);
+  if (!f) return;
+  const ret = $(p + "Ret").value;
+  f.history.push({
+    id: "m_" + Date.now(), register: reg, sentBy: $(p + "By").value.trim(), sentTo: $(p + "To").value,
+    sentDate: $(p + "Date").value, returnDate: ret, purpose: $(p + "Purpose").value.trim(),
+    remarks: $(p + "Remarks").value.trim(), status: ret ? "Returned" : "Out"
+  });
+  f.currentLocation = ret ? "In Office" : ("Out: " + $(p + "To").value);
+  e.target.reset(); $(p + "Date").value = todayISO();
+  markDirty(); renderAll(); toast(reg + " movement saved!");
+}
+$("deptForm").addEventListener("submit", e => submitMove(e, "Departmental", "dept"));
+$("interForm").addEventListener("submit", e => submitMove(e, "Inter-Departmental", "inter"));
+
+window.markReturned = (fid, mid) => {
+  const f = state.files.find(x => x.id === fid);
+  const m = f && f.history.find(x => x.id === mid);
+  if (!m) return;
+  m.returnDate = todayISO(); m.status = "Returned"; f.currentLocation = "In Office";
+  markDirty(); renderAll(); toast("Marked Returned!");
+};
+
+// Modals & Drive Upload
+async function uploadDrive(file, fileNo) {
+  const cfg = getCfg();
+  if (!cfg.driveUrl) {
+    toast("Demo Mode: Attached locally.");
+    return { name: file.name, url: URL.createObjectURL(file) };
+  }
+  toast("Uploading to Google Drive...");
+  const base64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(file); });
+  const resp = await fetch(cfg.driveUrl, { method:"POST", body: JSON.stringify({ fileNo, fileName: file.name, mimeType: file.type || "application/pdf", base64 }) });
+  const data = await resp.json();
+  if (!data.ok) throw new Error(data.error || "Upload failed");
+  toast("Uploaded to Google Drive!");
+  return { name: data.fileName || file.name, url: data.fileUrl };
+}
+
+window.triggerUpload = fid => { quickUploadTarget = fid; $("quickUploadInp").click(); };
+$("quickUploadInp").addEventListener("change", async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  const f = state.files.find(x => x.id === quickUploadTarget);
+  if (!file || !f) return;
+  try {
+    const att = await uploadDrive(file, f.fileNo);
+    f.attachments = f.attachments || []; f.attachments.push(att);
+    markDirty(); renderAll();
+  } catch (err) { toast("Upload Error: " + err.message); }
+});
+
+window.openFileModal = () => {
+  $("fileForm").reset(); 
+  $("fmDt").value = nowISO(); $("fileModal").classList.remove("hidden");
+};
+window.closeModal = id => $(id).classList.add("hidden");
+
+$("fileForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const obj = {
+    id: "f_" + Date.now(), fileNo: $("fmNo").value.trim(), subject: $("fmSub").value.trim(),
+    entryType: $("fmType").value, createdAt: $("fmDt").value, status: "Active",
+    currentLocation: "In Office", remarks: $("fmRem").value.trim(), attachments: [], history: []
+  };
+  const fi = $("fmFile").files[0];
+  if (fi) { try { obj.attachments.push(await uploadDrive(fi, obj.fileNo)); } catch (err) { toast(err.message); } }
+  state.files.unshift(obj); closeModal("fileModal"); markDirty(); renderAll(); toast("Master file added!");
+});
+
+window.openCloseModal = id => { $("clId").value = id; $("clDt").value = nowISO(); $("closeModal").classList.remove("hidden"); };
+$("closeForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = state.files.find(x => x.id === $("clId").value);
+  if (!f) return;
+  f.status = "Closed"; f.almirahNo = $("clAlm").value.trim(); f.closedAt = $("clDt").value;
+  f.closingRemarks = $("clRem").value.trim(); f.currentLocation = "Closed (" + f.almirahNo + ")";
+  closeModal("closeModal"); markDirty(); renderAll(); toast("File Closed!");
+});
+window.reopenFile = id => {
+  const f = state.files.find(x => x.id === id);
+  if (!f) return;
+  f.status = "Active"; f.currentLocation = "In Office"; markDirty(); renderAll(); toast("File Reopened!");
+};
+
+window.openTrack = id => { $("trackSelect").value = id; switchTab("track"); renderTrack(); };
+window.renderTrack = () => {
+  const f = state.files.find(x => x.id === $("trackSelect").value);
+  if (!f) { $("trackOut").innerHTML = ""; return; }
+  $("trackOut").innerHTML = `<div class="card">
+    <div class="card-header"><h3>FILE TRACKING SLIP — ${esc(f.fileNo)}</h3><span class="badge ${f.status==='Closed'?'badge-red':'badge-green'}">${f.status}</span></div>
+    <p><strong>Subject:</strong> ${esc(f.subject)}</p>
+    <p class="mt-2"><strong>Location:</strong> ${esc(f.currentLocation)} | <strong>Entry:</strong> ${fmtDT(f.createdAt)}</p>
+    <h4 class="mt-3 mb-3">Movement History</h4>
+    ${(f.history||[]).map(h => `<div style="padding:8px; border-left:3px solid var(--accent); margin-bottom:8px; background:var(--surface-2); border-radius:6px;">
+      <strong>${esc(h.register)}:</strong> ${esc(h.sentBy)} → ${esc(h.sentTo)} (${esc(h.status)})<br/>
+      <small style="color:var(--muted);">Sent: ${esc(h.sentDate)} | Return: ${esc(h.returnDate||"—")} | Purpose: ${esc(h.purpose)}</small>
+    </div>`).join("") || "<p style='color:var(--muted);'>No movements.</p>"}
+  </div>`;
+};
+
+// Offices & Config
+function renderOfficesMgr() {
+  const draw = (k, id) => $(id).innerHTML = state.offices[k].map((n, i) => `<li class="flex justify-between items-center" style="padding:6px 0; border-bottom:1px solid var(--border);"><span>${esc(n)}</span><button class="btn btn-outline btn-sm" onclick="delOffice('${k}',${i})">Remove</button></li>`).join("");
+  draw("departmental", "deptMgrList"); draw("interDepartmental", "interMgrList");
+}
+window.quickAddOffice = k => {
+  const n = prompt("New Office / JE Name:"); if (!n || !n.trim()) return;
+  state.offices[k].push(n.trim()); markDirty(); renderAll();
+};
+window.addOfficeMgr = k => {
+  const inp = $(k === "departmental" ? "addDeptInp" : "addInterInp");
+  if (!inp.value.trim()) return;
+  state.offices[k].push(inp.value.trim()); inp.value = ""; markDirty(); renderAll();
+};
+window.delOffice = (k, i) => { state.offices[k].splice(i, 1); markDirty(); renderAll(); };
+
+window.parseRawFb = () => {
+  const raw = $("rawFb").value;
+  const g = k => { const m = raw.match(new RegExp(k + `\\s*:\\s*["']([^"']+)["']`)); return m ? m[1] : ""; };
+  if (g("apiKey")) $("cfgApiKey").value = g("apiKey");
+  if (g("authDomain")) $("cfgAuthDomain").value = g("authDomain");
+  if (g("projectId")) $("cfgProjectId").value = g("projectId");
+  if (g("appId")) $("cfgAppId").value = g("appId");
+  toast("Auto-filled!");
+};
+window.saveCloudConfig = () => {
+  localStorage.setItem(LS_CFG, JSON.stringify({
+    apiKey: $("cfgApiKey").value.trim(), authDomain: $("cfgAuthDomain").value.trim(),
+    projectId: $("cfgProjectId").value.trim(), appId: $("cfgAppId").value.trim(), driveUrl: $("cfgDriveUrl").value.trim()
+  }));
+  toast("Config saved! Logout karke live login karein.");
+};
+window.clearCloudConfig = () => { localStorage.removeItem(LS_CFG); toast("Config cleared."); };
+window.copyEl = id => { navigator.clipboard.writeText($(id).textContent); toast("Copied!"); };
+window.syncNow = async () => { if (await saveAll()) toast("Saved!"); };
+
+// CSV Exports
+function dlCSV(name, rows) {
+  const csv = rows.map(r => r.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type:"text/csv" })); a.download = name; a.click();
+}
+window.exportMasterCSV = m => {
+  const list = m === "closed" ? state.files.filter(f => f.status === "Closed") : state.files;
+  dlCSV(m==="closed"?"CFTS_Closed.csv":"CFTS_Master.csv", [["File No","Subject","Type","Date","Status","Location","Remarks"], ...list.map(f=>[f.fileNo,f.subject,f.entryType,f.createdAt,f.status,f.currentLocation,f.remarks])]);
+};
+window.exportMoveCSV = reg => {
+  const rows = [["File No","Sent By","Sent To","Sent Date","Return Date","Purpose","Status","Remarks"]];
+  state.files.forEach(f => (f.history||[]).forEach(h => { if (h.register===reg) rows.push([f.fileNo,h.sentBy,h.sentTo,h.sentDate,h.returnDate,h.purpose,h.status,h.remarks]); }));
+  dlCSV(`CFTS_${reg}.csv`, rows);
+};
+window.exportActiveRegCSV = () => {
+  const reg = state.registers.find(r => r.id === state.activeRegId); if (!reg) return;
+  dlCSV(reg.name.replace(/[^a-z0-9]/gi,"_") + ".csv", [["Date/Time","Ref","Particulars","Person","Qty","Status","Remarks"], ...reg.entries.map(e=>[e.dt,e.ref,e.desc,e.person,e.qty,e.status,e.remarks])]);
+};
+</script>
+</body>
+</html>
