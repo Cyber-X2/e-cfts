@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>e-CFTS V32 | Central File Tracking System</title>
+<title>e-CFTS V33 | Central File Tracking System</title>
 <style>
   :root {
     --bg: #0b0c10;
@@ -262,28 +262,38 @@
   }
 .modal{max-height:90vh;overflow:auto}.bar-chart{overflow:auto}.bar-col{min-width:68px}.charts-grid>*{min-width:0}
 #syncIssue{background:var(--surface);padding:14px}#lateList p{font-size:13px}
-@media print{#regEntryForm,#syncIssue{display:none!important}}</style>
+@media print{#regEntryForm,#syncIssue{display:none!important}}#loginView{overflow:auto;padding:26px 14px}.login-card{margin:auto;max-width:430px}.login-card label{display:block;text-align:left;font-size:13px;margin:12px 0}.login-card input.form-control{margin-top:6px}.wide{width:100%;justify-content:center}.muted33{font-size:12.5px;color:var(--muted);line-height:1.6;margin:12px 0}.trust{padding:8px 0}#userRows button{margin:3px}#tab-account>div{margin-bottom:16px}button:disabled{opacity:.55}
+body:not([data-role="Admin"]) :is([data-tab="setup"],[data-tab="offices"],[onclick^="quickAddOffice"],[onclick^="triggerImportJSON"]),
+body:is([data-role="Viewer"],[data-role="Data Entry"]) :is(#deptForm,#interForm,[onclick^="markReturned"],[onclick^="forwardFile"],[onclick^="reopenFile"],[onclick^="openCloseModal"],[onclick^="triggerUpload"],[onclick^="openFileModal('"],[onclick^="delRegEntry"],[onclick^="addNewRegisterPrompt"]),
+body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:none!important}
+</style>
 </head>
 <body>
 
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="loginView">
-  <div class="login-card">
-    <div style="text-align:center; margin-bottom:16px;">
-      <h1>e-CFTS V32</h1>
-      <p>Central File Tracking System — Engineering Department</p>
-      <div class="lock-pill">🔒 Protected by Firebase Auth &amp; Security Rules</div>
-    </div>
-
-    <div id="loginAlert" class="alert-box hidden"></div>
-
-    <button type="button" id="googleLoginBtn" class="btn btn-accent" style="width:100%; padding:11px; font-size:13.5px;">
-      Sign in with Google
-    </button>
-
-<p style="text-align:center;color:#94a3b8;font-size:13px;margin-top:18px">Only the authorised Google account can access this workspace.<br>Locks after 30 minutes of inactivity. · V32.1</p>
-
+ <div class="login-card">
+  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33</p></div>
+  <div id="loginAlert" role="alert" class="alert-box hidden"></div>
+  <form id="pinLogin" class="hidden">
+   <p id="trustLabel"></p>
+   <label class="form-group">Unlock with your PIN<input id="unlockPin" class="form-control" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required></label>
+   <button class="btn btn-accent">Unlock</button>
+   <button class="btn btn-outline" type="button" id="differentUser">Other sign-in options</button>
+  </form>
+  <div id="fullLogin">
+   <form id="passLogin">
+    <label class="form-group">Username<input autocomplete="username" id="username" class="form-control" required></label>
+    <label class="form-group">Password<input autocomplete="current-password" type="password" id="pass" class="form-control" required></label>
+    <label class="trust"><input id="rememberMe" type="checkbox"> Trust this device for 30 days</label>
+    <label class="form-group hidden" id="pinLabel">Set a 6-digit PIN on this device<input id="devicePin" class="form-control" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"></label>
+    <button class="btn btn-accent wide">Sign in</button>
+   </form>
+   <button type="button" id="googleLoginBtn" class="btn btn-outline wide mt-2">Sign in with Google · Admin</button>
+   <p class="muted33">First setup? Use your authorised Google account, then open My account to set your password.</p>
   </div>
+  <p class="muted33">Locks after 30 minutes of inactivity. Trust only a personal device. Sign-ins and office actions are recorded.</p>
+ </div>
 </div>
 
 <!-- ==================== MAIN APP VIEW ==================== -->
@@ -291,7 +301,7 @@
   <aside class="sidebar">
     <div class="sb-brand" onclick="switchTab('dashboard')" title="Go to Dashboard">
       <div>
-        <h2>🏠 e-CFTS <span style="font-size:11px; color:var(--accent);">V32</span></h2>
+        <h2>🏠 e-CFTS <span style="font-size:11px; color:var(--accent);">V33</span></h2>
         <small>Central File Tracking</small>
       </div>
     </div>
@@ -320,6 +330,7 @@
       <div style="margin-top:10px;">
         <button class="nav-btn" data-tab="track"><span>Track &amp; Print Slip</span></button>
         <button class="nav-btn" data-tab="offices"><span>Offices &amp; Desks</span></button>
+        <button class="nav-btn" data-tab="account"><span id="accountTitle">My account</span></button>
         <button class="nav-btn" data-tab="setup"><span>Setup &amp; Data Import</span></button>
       </div>
     </nav>
@@ -329,6 +340,7 @@
         <div class="clock-time" id="liveClock">00:00:00</div>
         <div class="clock-date" id="liveDate">Loading...</div>
       </div>
+      <button class="btn btn-outline btn-sm" id="quickLock" style="width:100%;margin-bottom:6px">Lock now</button>
       <button class="btn btn-accent" id="logoutBtn" style="width:100%;">Log Out</button>
     </div>
   </aside>
@@ -520,7 +532,7 @@
           </div>
           <div class="flex gap-2">
             <button class="btn btn-outline btn-sm" onclick="exportActiveRegCSV()">Export CSV</button>
-            <button class="btn btn-outline btn-sm" onclick="window.print()">Print Register</button>
+            <button class="btn btn-outline btn-sm" onclick="activity('PRINT',$('pageTitle').textContent);window.print()">Print Register</button>
           </div>
         </div>
 <form id="regEntryForm" class="form-grid"></form>
@@ -541,7 +553,7 @@
     <!-- TRACK & PRINT SLIP -->
     <section id="tab-track" class="tab-section hidden">
       <div class="card no-print">
-        <div class="card-header"><h3>Track File &amp; Print Slip</h3><button class="btn btn-accent btn-sm" onclick="window.print()">Print Slip</button></div>
+        <div class="card-header"><h3>Track File &amp; Print Slip</h3><button class="btn btn-accent btn-sm" onclick="activity('PRINT',$('pageTitle').textContent);window.print()">Print Slip</button></div>
         <select id="trackSelect" class="form-control" onchange="renderTrack()"></select>
       </div>
       <div id="trackOut"></div>
@@ -564,6 +576,35 @@
     </section>
 
     <!-- SETUP & DATA IMPORT/EXPORT -->
+    <section class="tab-section hidden" id="tab-account">
+ <div class="card">
+  <div class="card-header"><h3 id="who33">My account</h3></div>
+  <p class="muted33" id="passInfo"></p>
+  <form id="change33" class="form-grid">
+   <label class="form-group" id="currentLabel">Current password<input type="password" class="form-control" autocomplete="current-password" id="current33"></label>
+   <label class="form-group">New password · 12–128 characters<input class="form-control" type="password" autocomplete="new-password" minlength="12" maxlength="128" required id="pw33"></label>
+   <label class="form-group">Confirm password<input class="form-control" type="password" autocomplete="new-password" required id="pwConfirm33"></label>
+   <div><button class="btn btn-accent">Save password &amp; sign out</button></div>
+  </form>
+ </div>
+ <div id="manage33" class="hidden card">
+  <div class="card-header"><h3>User management</h3><span class="badge badge-green">Private audit log</span></div>
+  <p class="muted33">Viewer can read. Data Entry can also add files and register rows. Editor can update files, move them and manage registers. Only the administrator manages users, offices and imports.</p>
+  <form id="make33" class="form-grid">
+   <label class="form-group">Username<input class="form-control" id="newUser33" required minlength="3" maxlength="32" autocomplete="off"></label>
+   <label class="form-group">Role<select class="form-control" id="role33"><option>Viewer</option><option>Data Entry</option><option>Editor</option></select></label>
+   <label class="form-group">Initial password<input type="password" autocomplete="new-password" class="form-control" required minlength="12" maxlength="128" id="newPw33"></label>
+   <div><button class="btn btn-accent">Create user</button></div>
+  </form>
+  <form id="reset33" class="hidden mt-3">
+   <label class="form-group"><span id="resetTitle"></span><input type="password" class="form-control" minlength="12" maxlength="128" required id="resetPw" autocomplete="new-password"></label>
+   <button class="btn btn-accent">Reset &amp; revoke sessions</button>
+   <button class="btn btn-outline" type="button" onclick="this.form.reset();this.form.classList.add('hidden')">Cancel</button>
+  </form>
+  <div class="table-wrap mt-3"><table><thead><tr><th>Username</th><th>Role</th><th>Status</th><th>Access</th></tr></thead><tbody id="userRows"></tbody></table></div>
+ </div>
+</section>
+
     <section id="tab-setup" class="tab-section hidden">
       <div class="card">
         <div class="card-header"><h3>1. Private Office Data Import / Backup (JSON)</h3></div>
@@ -707,8 +748,8 @@ async function loadFirebaseSDK() {
   if (fbMod) return fbMod;
   const appM = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
   const authM = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
-  const fsM = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-  fbMod = { ...appM, ...authM, ...fsM };
+
+  fbMod = { ...appM, ...authM };
   return fbMod;
 }
 
@@ -720,7 +761,7 @@ async function ensureFirebase() {
     const app = m.initializeApp({ apiKey: cfg.apiKey, authDomain: cfg.authDomain, projectId: cfg.projectId, appId: cfg.appId });
     fbAuth = m.getAuth(app);
     await m.setPersistence(fbAuth,m.inMemoryPersistence);
-    fbDb = m.getFirestore(app);
+    
   }
   return true;
 }
@@ -758,67 +799,158 @@ function checkAllowedEmail(email) {
   } catch (e) {}
 })();
 
-// Auth Buttons
-$("googleLoginBtn").addEventListener("click", async () => {
-  try {
-    if (!(await ensureFirebase())) { loginAlert("Open e-CFTS.bat once on this device to connect your workspace."); return; }
-    const prov = new fbMod.GoogleAuthProvider();
-    prov.setCustomParameters({ prompt: "select_account" });
-    const res = await fbMod.signInWithPopup(fbAuth, prov);
-    if (!res.user.emailVerified || !checkAllowedEmail(res.user.email)) {
-      await fbMod.signOut(fbAuth);
-      loginAlert("Access Denied! Unauthorized email account.");
-      return;
-    }
-    appMode = "firebase";
-    await enterApp();
-  } catch (e) { loginAlert(e.message); }
-});
-
-const idleMs = 30 * 60 * 1000;
-let deadline=0, locked=false;
-async function lockWorkspace(event){
-  if(event && dirty && !await saveAll() && !confirm("Changes have NOT been saved. Log out and discard this draft?"))return;
-  if(locked)return;
-  locked=true;
-  document.body.style.visibility="hidden";
-
-  const finish=()=>location.replace(location.pathname);
-  setTimeout(finish,3000);
-  try {
-    if(dirty&&!event) await saveAll(true);
+const trustKey="cfts.trusted.33";
+let verifiedEndpoint="",currentUser=null,bearer="",changedAt=0,pinging=false,authBusy=false;
+const idleMs=30*60*1000;
+let deadline=0,locked=false;
+function trusted(){
+ try{const v=JSON.parse(localStorage.getItem(trustKey));if(v&&v.until>Date.now())return v}catch{}
+ return null
+}
+async function endpoint(){
+ const url=getCfg().driveUrl;
+ if(!url)throw Error("Open e-CFTS.bat once on this device.");
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(url));
+ if(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("")!=="c4ca19a5de3f4a3114e0a9b8510c67552bf636b4da6f6ee48fff7a2dd99ed97b")throw Error("Unrecognised service. Open your original e-CFTS.bat.");
+ verifiedEndpoint=url;return url;
+}
+async function rpc(op,fields={}){
+ const url=await endpoint();
+ const r=await fetch(url,{method:"POST",credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify({...fields,op,token:bearer})});
+ const j=await r.json();
+ if(!j.ok){
+  if(j.error==="SESSION_ENDED"&&!locked){locked=true;document.body.style.visibility="hidden";location.replace(location.pathname)}
+  throw Error(j.error||"Service unavailable");
+ }
+ return j;
+}
+function activity(kind,detail){if(bearer&&!locked)rpc("activity",{kind,detail}).catch(()=>toast("Audit unavailable"))}
+function trustUI(){
+ const t=trusted();
+ $("fullLogin").classList.toggle("hidden",!!t);
+ $("pinLogin").classList.toggle("hidden",!t);
+ if(t)$("trustLabel").textContent="Welcome back, "+t.name;
+}
+trustUI();
+$("differentUser").onclick=()=>{$("fullLogin").classList.remove("hidden");$("pinLogin").classList.add("hidden");$("unlockPin").value=""};
+$("rememberMe").onchange=()=>{
+ $("devicePin").required=$("rememberMe").checked;
+ $("pinLabel").classList.toggle("hidden",!$("devicePin").required);
+ if(!$("devicePin").required)$("devicePin").value="";
+};
+async function sign33(method){
+ if(authBusy)return;
+ authBusy=true;
+ $("loginAlert").classList.add("hidden");
+ const buttons=document.querySelectorAll("#loginView button");buttons.forEach(b=>b.disabled=true);
+ try{
+  let fields={};
+  const remember=$("rememberMe").checked&&method!=="pin";
+  if(remember&&!/^[0-9]{6}$/.test($("devicePin").value))throw Error("Choose a six-digit PIN.");
+  if(method==="google"){
+    if(!await ensureFirebase())throw Error("Open e-CFTS.bat to connect.");
+    const p=new fbMod.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+    const result=await fbMod.signInWithPopup(fbAuth,p);
+    fields.googleToken=await result.user.getIdToken();
     await fbMod.signOut(fbAuth);
-  } finally { finish(); }
+  }else if(method==="password")fields={name:$("username").value,password:$("pass").value};
+  else fields={device:trusted()?.device,pin:$("unlockPin").value};
+  if(remember)Object.assign(fields,{remember,pin:$("devicePin").value});
+  loginAlert("Verifying access…","info");
+  const r=await rpc(method,fields);bearer=r.token;currentUser=r.user;
+  if(r.device)localStorage.setItem(trustKey,JSON.stringify({name:r.user.name,device:r.device,until:r.until}));
+  else localStorage.removeItem(trustKey);
+  document.body.dataset.role=currentUser.role;
+  appMode="firebase";
+  await enterApp();
+  $("who33").textContent=currentUser.name+" · "+currentUser.role;
+  $("accountTitle").textContent=currentUser.name+" · My account";
+  $("manage33").classList.toggle("hidden",currentUser.role!=="Admin");
+  $("currentLabel").classList.toggle("hidden",currentUser.role==="Admin");
+  $("current33").required=currentUser.role!=="Admin";
+  $("passInfo").textContent=currentUser.hasPassword?"A password change signs out all your devices.":"Choose your own password to enable username login. Google remains available.";
+  if(!currentUser.hasPassword)switchTab("account");
+ }catch(e){loginAlert(e.message)}
+ finally{buttons.forEach(b=>b.disabled=false);authBusy=false;for(const id of ["pass","unlockPin","devicePin"])$(id).value=""}
+}
+$("googleLoginBtn").onclick=()=>sign33("google");
+$("passLogin").onsubmit=e=>{e.preventDefault();sign33("password")};
+$("pinLogin").onsubmit=e=>{e.preventDefault();sign33("pin")};
+async function lockWorkspace(event){
+ if(locked)return;
+ if(event&&dirty&&!await saveAll()&&!confirm("Not saved. Discard your changes and sign out?"))return;
+ locked=true;document.body.style.visibility="hidden";
+ if(event)localStorage.removeItem(trustKey);
+ const finish=()=>location.replace(location.pathname);
+ const timer=setTimeout(finish,25000);
+ try{if(!event&&dirty)await saveAll();await rpc(event?"logout":"lock")}
+ finally{clearTimeout(timer);finish()}
 }
 function checkIdle(e){
-  if(!deadline || locked) return;
-  const now=Date.now();
-  if(now>=deadline){e?.preventDefault();e?.stopImmediatePropagation();void lockWorkspace();return;}
-  if(e?.isTrusted && ["pointerdown","pointermove","keydown","wheel","touchstart","input"].includes(e.type)) deadline=now+idleMs;
+ if(!deadline||locked)return;
+ const now=Date.now();
+ if(now>=deadline){e?.preventDefault();e?.stopImmediatePropagation();void lockWorkspace();return}
+ if(e?.isTrusted&&["pointerdown","pointermove","keydown","wheel","touchstart","input"].includes(e.type)){changedAt=now;deadline=now+idleMs}
 }
 for(const type of ["pointerdown","pointermove","keydown","wheel","touchstart","input","focus","pageshow","visibilitychange","click"])
-  window.addEventListener(type,checkIdle,true);
+ window.addEventListener(type,checkIdle,true);
 setInterval(checkIdle,1000);
+let lastPing=0;
+setInterval(async()=>{
+ if(!bearer||locked||pinging||!deadline)return;
+ pinging=true;
+ const moment=Date.now();
+ try{await rpc("ping",{active:changedAt>lastPing});lastPing=moment}catch(e){if(!locked)toast("Connection unavailable. Check sync before leaving.")}
+ finally{pinging=false}
+},60000);
 $("logoutBtn").addEventListener("click",lockWorkspace);
-
-// Storage & Auto-Save (Every 2.5s)
-function loadLocal() {
-  try {
-    const raw = localStorage.getItem(LS_STATE);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.files)) state.files = parsed.files;
-      if (parsed.offices) state.offices = parsed.offices;
-      if (Array.isArray(parsed.registers)) {
-        state.registers = parsed.registers;
-        state.activeRegId = state.registers[0]?.id ?? null;
-      }
-    }
-  } catch {}
+$("quickLock").onclick=()=>lockWorkspace();
+const adminRole=()=>currentUser?.role==="Admin";
+async function list33(){
+ if(!adminRole())return;
+ $("userRows").textContent="Loading…";
+ try{
+  const {users}=await rpc("users");
+  $("userRows").replaceChildren();
+  for(const u of users){
+   const tr=$("userRows").insertRow();tr.insertCell().textContent=u.name;
+   const td=tr.insertCell();td.textContent=u.role;
+   tr.insertCell().textContent=u.enabled?"Active":"Disabled";
+   const actions=tr.insertCell();
+   const btn=(s,fn)=>{const b=document.createElement("button");b.className="btn btn-sm btn-outline";b.textContent=s;b.onclick=fn;actions.append(b)};
+   if(u.role!=="Admin"){
+    const role=document.createElement("select");role.className="form-control";
+    for(const name of ["Viewer","Data Entry","Editor"])role.add(new Option(name,name,false,name===u.role));
+    td.replaceChildren(role);
+    btn("Set role",()=>adminOp("role",u.name,{role:role.value}));
+    btn(u.enabled?"Disable":"Enable",()=>adminOp(u.enabled?"disable":"enable",u.name));
+    btn("Reset password",()=>{$("reset33").reset();$("reset33").dataset.name=u.name;$("resetTitle").textContent="New password for "+u.name;$("reset33").classList.remove("hidden");$("resetPw").focus()});
+   }
+   btn("End sessions",()=>adminOp("revoke",u.name));
+  }
+ }catch(e){$("userRows").textContent=e.message}
 }
+async function adminOp(op,name,extra={}){
+ if(!adminRole()||!confirm("Confirm "+op+" for "+name+"?"))return;
+ try{
+  await rpc(op,{name,...extra});toast("Account updated");
+  if(op==="revoke"&&name===currentUser.name){localStorage.removeItem(trustKey);location.reload();return}
+  $("make33").reset();$("reset33").reset();$("reset33").classList.add("hidden");
+  await list33();
+ }catch(e){alert(e.message)}
+}
+$("make33").onsubmit=e=>{e.preventDefault();adminOp("create",$("newUser33").value,{role:$("role33").value,password:$("newPw33").value})};
+$("reset33").onsubmit=e=>{e.preventDefault();adminOp("reset",e.target.dataset.name,{password:$("resetPw").value})};
+$("change33").onsubmit=async e=>{
+ e.preventDefault();
+ if($("pw33").value!==$("pwConfirm33").value)return alert("Passwords do not match.");
+ if(dirty&&!await saveAll())return alert("Save pending changes first.");
+ try{await rpc("self",{password:$("pw33").value,current:$("current33").value});localStorage.removeItem(trustKey);alert("Password saved. Use "+currentUser.name+" to sign in.");location.replace(location.pathname)}
+ catch(err){alert(err.message)}
+};
 
 let revision=0, serial=0, busy=null, conflict=false, failed=false;
-const docRef=()=>fbMod.doc(fbDb,"cfts_v32","main_state");
+
 function indicator(msg,error=""){
   $("asText").textContent=msg;
   $("asDot").className=error?"dot off":"dot"+(dirty?" saving":"");
@@ -831,7 +963,7 @@ function markDirty(){
 }
 function saveAll(){
   if(busy)return busy;
-  if(conflict||!fbDb)return Promise.resolve(false);
+  if(conflict||!bearer)return Promise.resolve(false);
   if(!dirty)return Promise.resolve(true);
   busy=commitPending().finally(()=>busy=null);
   return busy;
@@ -843,11 +975,7 @@ async function commitPending(){
       indicator("Saving…");
       const data=structuredClone({files:state.files,registers:state.registers,offices:state.offices,
         revision:start+1,updatedAt:nowISO()});
-      await fbMod.runTransaction(fbDb,async tx=>{
-        const ref=docRef(), snap=await tx.get(ref);
-        if((snap.exists()?snap.data().revision??0:0)!==start)throw Error("STALE");
-        tx.set(ref,data);
-      });
+      await rpc("save",{data});
       revision=start+1;dirty=serial!==ticket;
     }
     failed=false;
@@ -861,34 +989,17 @@ async function commitPending(){
 }
 setInterval(()=>{if(dirty&&!failed&&$("asToggle").checked)void saveAll()},2500);
 window.addEventListener("online",()=>{if(dirty&&!conflict&&$("asToggle").checked)void saveAll()});
+window.addEventListener("pagehide",()=>{if(!locked&&bearer&&verifiedEndpoint){navigator.sendBeacon(verifiedEndpoint,JSON.stringify({op:"lock",token:bearer}))}});
+window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 window.addEventListener("beforeunload",e=>{if(dirty&&!locked){e.preventDefault();e.returnValue=""}});
 $("asToggle").onchange=()=>{if(!failed)indicator($("asToggle").checked?(dirty?"Unsaved changes":"Up to date"):"Auto-save OFF")};
 
-async function loadCloud() {
-  if (appMode === "firebase" && fbDb) {
-    try {
-      const snap = await fbMod.getDocFromServer(fbMod.doc(fbDb, "cfts_v32", "main_state"));
-      if (snap.exists()) {
-        const d = snap.data();revision=d.revision??0;indicator("Cloud loaded");
-        if (Array.isArray(d.files)) state.files = d.files;
-        if (d.offices) state.offices = d.offices;
-        if (Array.isArray(d.registers)) {
-          state.registers = d.registers;
-          state.activeRegId = state.registers[0]?.id ?? null;
-        }
-      } else {
-        markDirty();if(!await saveAll())throw Error("Initial sync failed");
-      }
-    } catch (e) {
-      toast("Firestore Error: " + e.message);
-      appMode="demo"; await fbMod.signOut(fbAuth); throw Error(e.code==="permission-denied"?"Only the authorised Google account can sign in.":"Could not verify access. Check your connection.");
-    }
-  } else {
-    loadLocal();
-  }
+async function loadCloud(){
+ const {data}=await rpc("load");
+ revision=data.revision??0;
+ state.files=data.files;state.registers=data.registers;state.offices=data.offices;state.activeRegId=data.registers[0]?.id??null;
+ indicator("Cloud loaded");
 }
-
-// JSON Import / Export (for Private office_data.json)
 window.triggerImportJSON = () => $("importJsonInp").click();
 $("importJsonInp").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = "";
@@ -903,6 +1014,9 @@ async function importOffice(text){
       if(nums.includes("")||new Set(nums).size!==nums.length)return alert("Missing or duplicate file numbers in backup.");
     }
     if(!confirm("Replace the included lists with this backup?"))return;
+    const validId=x=>/^[-a-zA-Z0-9_]{1,100}$/.test(x.id);
+    if(data.files?.some(f=>!validId(f)||f.history.some(h=>!validId(h))||f.attachments.some(a=>!/^https:\/\/(drive|docs)\.google\.com\//.test(a.url)))||data.registers?.some(r=>!validId(r)))return alert("Unsupported IDs or attachment links.");
+    await rpc("activity",{kind:"IMPORT",detail:"Workspace JSON"});
     $("regEntryForm").dataset.reg="";
     if (Array.isArray(data.files)) state.files = data.files;
     if (data.offices && data.offices.departmental && data.offices.interDepartmental) state.offices = data.offices;
@@ -920,6 +1034,7 @@ async function importOffice(text){
 }
 
 window.exportBackupJSON = () => {
+  activity("BACKUP","Workspace JSON");
   const payload = JSON.stringify({ sourceRevision:revision, files: state.files, offices: state.offices, registers: state.registers }, null, 2);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
@@ -959,13 +1074,15 @@ window.toggleTheme = () => {
 window.toggleAcc = id => $(id).classList.toggle("hidden");
 
 // Navigation
-const TITLES = { dashboard:"Dashboard", master:"Master File DB", closed:"Closed Files DB", dept:"Departmental Register", inter:"Inter-Departmental Register", register:"Office Register", track:"Track File & Print Slip", offices:"Offices & Desks", setup:"Setup & Data Import" };
+const TITLES = { account:"My account", dashboard:"Dashboard", master:"Master File DB", closed:"Closed Files DB", dept:"Departmental Register", inter:"Inter-Departmental Register", register:"Office Register", track:"Track File & Print Slip", offices:"Offices & Desks", setup:"Setup & Data Import" };
 window.switchTab = tab => {
   document.querySelectorAll(".tab-section").forEach(s => s.classList.add("hidden"));
   $("tab-" + tab).classList.remove("hidden");
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
   $("pageTitle").textContent = TITLES[tab] || "e-CFTS";
   if (tab === "track") renderTrack();
+  if(tab==="account")void list33();
+  activity("VIEW",TITLES[tab]||tab);
 };
 document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
@@ -1151,6 +1268,7 @@ function renderRegistersSidebar() {
 
 window.selectRegister = id => {
   state.activeRegId = id;
+  activity("VIEW",state.registers.find(r=>r.id===id)?.name||"Register");
   switchTab("register");
   renderRegistersSidebar();
   renderActiveRegister();
@@ -1238,25 +1356,12 @@ window.markReturned=(fid,mid)=>{
 };
 
 // Modals & Drive Upload
-async function uploadDrive(file, fileNo) {
-  const cfg = getCfg();
-  if (!cfg.driveUrl) {
-    toast("Local Mode: Attached in browser session.");
-    return { name: file.name, url: URL.createObjectURL(file) };
-  }
-  if(appMode!=="firebase" || !fbAuth?.currentUser?.emailVerified) throw Error("Google login required");
-  const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(cfg.driveUrl));
-  if(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("")!=="c4ca19a5de3f4a3114e0a9b8510c67552bf636b4da6f6ee48fff7a2dd99ed97b") throw Error("Unrecognised Drive endpoint");
-  const idToken=await fbAuth.currentUser.getIdToken();
-  toast("Uploading to Google Drive...");
-  const base64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(file); });
-  const resp = await fetch(cfg.driveUrl, { method:"POST", body: JSON.stringify({ idToken, fileNo, fileName: file.name, mimeType: file.type || "application/pdf", base64 }) });
-  const data = await resp.json();
-  if (!data.ok) throw new Error(data.error || "Upload failed");
-  toast("Uploaded to Google Drive!");
-  return { name: data.fileName || file.name, url: data.fileUrl };
+async function uploadDrive(file,fileNo){
+ if(file.size>10*1024*1024)throw Error("Use a file smaller than 10 MB.");
+ const base64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(",")[1]);r.onerror=rej;r.readAsDataURL(file)});
+ const data=await rpc("upload",{fileNo,fileName:file.name,mimeType:file.type,base64});
+ return {name:data.fileName,url:data.fileUrl};
 }
-
 window.triggerUpload = fid => { quickUploadTarget = fid; $("quickUploadInp").click(); };
 $("quickUploadInp").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = "";
@@ -1322,7 +1427,7 @@ window.reopenFile = id => {
   f.status = "Active"; f.currentLocation = "In Office"; markDirty(); renderAll(); toast("File Reopened!");
 };
 
-window.openTrack = id => { $("trackSelect").value = id; switchTab("track"); renderTrack(); };
+window.openTrack = id => {activity("VIEW",state.files.find(f=>f.id===id)?.fileNo||"Tracking"); $("trackSelect").value = id; switchTab("track"); renderTrack(); };
 window.renderTrack = () => {
   const f = state.files.find(x => x.id === $("trackSelect").value);
   if (!f) { $("trackOut").innerHTML = ""; return; }
@@ -1376,6 +1481,7 @@ window.syncNow = async () => { if(dirty)await saveAll();else toast("No pending l
 
 // CSV Exports
 function dlCSV(name, rows) {
+  activity("EXPORT",name);
   const csv = "\uFEFF"+rows.map(r => r.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type:"text/csv" })); a.download = name; a.click();
 }
