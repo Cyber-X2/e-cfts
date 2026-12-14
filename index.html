@@ -594,6 +594,8 @@
         </p>
         <div class="flex gap-2" style="flex-wrap:wrap;">
           <button class="btn btn-accent" onclick="triggerImportJSON()">📥 Import office_data.json</button>
+<textarea id="pasteOffice" placeholder="Paste office JSON" autocomplete="off"></textarea>
+<button class="btn btn-outline" onclick="importOffice($('pasteOffice').value);$('pasteOffice').value=''">Import pasted JSON</button>
           <button class="btn btn-outline" onclick="exportBackupJSON()">📤 Download Full Backup (.json)</button>
         </div>
       </div>
@@ -793,7 +795,7 @@ $("demoModeBtn").addEventListener("click", () => { appMode = "demo"; enterApp();
 $("setupFromLoginBtn").addEventListener("click", async () => { appMode = "demo"; await enterApp(); switchTab("setup"); });
 $("logoutBtn").addEventListener("click", async () => {
   if (appMode === "firebase" && fbAuth) await fbMod.signOut(fbAuth);
-  $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden");
+  location.reload();
 });
 
 // Storage & Auto-Save (Every 2.5s)
@@ -813,7 +815,7 @@ function loadLocal() {
 }
 
 async function saveAll(silent = false) {
-  try { localStorage.setItem(LS_STATE, JSON.stringify({ files: state.files, offices: state.offices, registers: state.registers })); } catch {}
+  if(appMode==="demo") try { localStorage.setItem(LS_STATE, JSON.stringify({ files: state.files, offices: state.offices, registers: state.registers })); } catch {}
   if (appMode === "firebase" && fbDb) {
     try {
       await fbMod.setDoc(fbMod.doc(fbDb, "cfts_v32", "main_state"), {
@@ -837,12 +839,11 @@ async function loadCloud() {
           state.activeRegId = state.registers[0].id;
         }
       } else {
-        loadLocal();
         await saveAll(true);
       }
     } catch (e) {
       toast("Firestore Error: " + e.message);
-      loadLocal();
+      appMode="demo"; location.reload(); throw e;
     }
   } else {
     loadLocal();
@@ -867,9 +868,10 @@ function markDirty() { dirty = true; }
 window.triggerImportJSON = () => $("importJsonInp").click();
 $("importJsonInp").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = "";
-  if (!file) return;
+  if(file) await importOffice(await file.text());
+});
+async function importOffice(text){
   try {
-    const text = await file.text();
     const data = JSON.parse(text);
     if (Array.isArray(data.files)) state.files = data.files;
     if (data.offices && data.offices.departmental && data.offices.interDepartmental) state.offices = data.offices;
@@ -884,7 +886,7 @@ $("importJsonInp").addEventListener("change", async e => {
   } catch (err) {
     toast("Invalid JSON file: " + err.message);
   }
-});
+}
 
 window.exportBackupJSON = () => {
   const payload = JSON.stringify({ files: state.files, offices: state.offices, registers: state.registers }, null, 2);
@@ -1191,9 +1193,13 @@ async function uploadDrive(file, fileNo) {
     toast("Local Mode: Attached in browser session.");
     return { name: file.name, url: URL.createObjectURL(file) };
   }
+  if(appMode!=="firebase" || !fbAuth?.currentUser?.emailVerified) throw Error("Google login required");
+  const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(cfg.driveUrl));
+  if(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("")!=="c4ca19a5de3f4a3114e0a9b8510c67552bf636b4da6f6ee48fff7a2dd99ed97b") throw Error("Unrecognised Drive endpoint");
+  const idToken=await fbAuth.currentUser.getIdToken();
   toast("Uploading to Google Drive...");
   const base64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(file); });
-  const resp = await fetch(cfg.driveUrl, { method:"POST", body: JSON.stringify({ fileNo, fileName: file.name, mimeType: file.type || "application/pdf", base64 }) });
+  const resp = await fetch(cfg.driveUrl, { method:"POST", body: JSON.stringify({ idToken, fileNo, fileName: file.name, mimeType: file.type || "application/pdf", base64 }) });
   const data = await resp.json();
   if (!data.ok) throw new Error(data.error || "Upload failed");
   toast("Uploaded to Google Drive!");
