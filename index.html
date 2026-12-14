@@ -266,6 +266,10 @@
 body:not([data-role="Admin"]) :is([data-tab="setup"],[data-tab="offices"],[onclick^="quickAddOffice"],[onclick^="triggerImportJSON"]),
 body:is([data-role="Viewer"],[data-role="Data Entry"]) :is(#deptForm,#interForm,[onclick^="markReturned"],[onclick^="forwardFile"],[onclick^="reopenFile"],[onclick^="openCloseModal"],[onclick^="triggerUpload"],[onclick^="openFileModal('"],[onclick^="delRegEntry"],[onclick^="addNewRegisterPrompt"]),
 body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:none!important}
+#ledgerModal .modal{max-width:790px}#columnPreview th{border:1px solid var(--border);text-transform:none;white-space:nowrap;padding:10px}
+#tab-register th{text-transform:none}
+#exampleHeaders[hidden],body:not([data-role="Admin"]):not([data-role="Editor"]) #editHeaders{display:none!important}
+@media print{#editHeaders,#tab-register table tr>*:last-child{display:none!important}#tab-register th,#tab-register td{border:1px solid #333!important;white-space:normal}}
 </style>
 </head>
 <body>
@@ -273,7 +277,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="loginView">
  <div class="login-card">
-  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33</p></div>
+  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.1</p></div>
   <div id="loginAlert" role="alert" class="alert-box hidden"></div>
   <form id="pinLogin" class="hidden">
    <p id="trustLabel"></p>
@@ -290,7 +294,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
     <button class="btn btn-accent wide">Sign in</button>
    </form>
    <button type="button" id="googleLoginBtn" class="btn btn-outline wide mt-2">Sign in with Google · Admin</button>
-   <p class="muted33">First setup? Use your authorised Google account, then open My account to set your password.</p>
+   <p class="muted33">First admin sign-in? Use Google, then open Admin Account to set your password.</p>
   </div>
   <p class="muted33">Locks after 30 minutes of inactivity. Trust only a personal device. Sign-ins and office actions are recorded.</p>
  </div>
@@ -540,7 +544,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
       </div>
 
       <div class="card">
-        <div class="card-header"><h3 id="activeRegTitle">Register Ledger</h3></div>
+        <div class="card-header"><h3 id="activeRegTitle">Register Ledger</h3><button id="editHeaders" class="btn btn-outline btn-sm">Edit headers</button></div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Date &amp; Time</th><th>Ref / File No.</th><th>Particulars</th><th>Concerned Person</th><th>Qty / Detail</th><th>Status</th><th>Remarks</th><th class="no-print">Action</th></tr></thead>
@@ -644,10 +648,15 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 </div>
 
 <div id="ledgerModal" class="modal-backdrop hidden"><form class="modal" id="newLedger">
-<div class="card-header"><h3>Create office register</h3><button type="button" class="btn btn-outline" onclick="closeModal('ledgerModal')">Cancel</button></div>
+<div class="card-header"><h3 id="ledgerHeading">Create office register</h3><button type="button" class="btn btn-outline" onclick="closeModal('ledgerModal')">Cancel</button></div>
 <label class="form-group">Register name<input id="ledgerName" class="form-control" required></label>
 <label class="form-group">Number of columns<input id="colCount" type="number" min="1" max="100" value="4" class="form-control" required></label>
-<div class="form-grid" id="colNames"></div><button class="btn btn-accent mt-3">Create register</button></form></div>
+<button id="exampleHeaders" class="btn btn-outline btn-sm" type="button">Use 6-column office example</button>
+<p class="muted33" id="headerNote"></p>
+<div class="form-grid" id="colNames"></div>
+<p class="muted33">Register preview</p>
+<div style="overflow:auto"><table><thead><tr id="columnPreview"></tr></thead></table></div>
+<button id="saveLedger" class="btn btn-accent mt-3">Create register</button></form></div>
 <div id="fileModal" class="modal-backdrop hidden">
   <div class="modal">
     <div class="card-header"><h3 id="fmTitle">New Master File</h3><button class="btn btn-outline btn-sm" onclick="closeModal('fileModal')">✕</button></div>
@@ -863,8 +872,8 @@ async function sign33(method){
   document.body.dataset.role=currentUser.role;
   appMode="firebase";
   await enterApp();
-  $("who33").textContent=currentUser.name+" · "+currentUser.role;
-  $("accountTitle").textContent=currentUser.name+" · My account";
+  $("who33").textContent=currentUser.role==="Admin"?"Admin Account · ADMIN":currentUser.name+" · "+currentUser.role;
+  $("accountTitle").textContent=currentUser.role==="Admin"?"Admin Account":currentUser.name+" · My account";
   $("manage33").classList.toggle("hidden",currentUser.role!=="Admin");
   $("currentLabel").classList.toggle("hidden",currentUser.role==="Admin");
   $("current33").required=currentUser.role!=="Admin";
@@ -1081,7 +1090,7 @@ window.switchTab = tab => {
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
   $("pageTitle").textContent = TITLES[tab] || "e-CFTS";
   if (tab === "track") renderTrack();
-  if(tab==="account")void list33();
+  if(tab==="account"){if(adminRole())$("pageTitle").textContent="Admin Account";void list33()}
   activity("VIEW",TITLES[tab]||tab);
 };
 document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
@@ -1300,22 +1309,64 @@ window.delRegEntry=i=>{
   const reg=state.registers.find(r=>r.id===state.activeRegId);
   if(reg&&confirm("Delete this entry?")){reg.entries.splice(i,1);markDirty();renderActiveRegister()}
 };
-function drawColumns(){
+let editingLedger=null;
+const officeExample=["Sr. No.","Date","Subject","Purpose","Machine","Remark"];
+function drawColumns(values){
   const n=$("colCount").valueAsNumber;
   if(!$("colCount").checkValidity()||!n)return;
-  const old=Array.from($("colNames").children,x=>x.value);
+  const old=values||Array.from($("colNames").children,x=>x.value);
   $("colNames").replaceChildren();
   for(let i=0;i<n;i++){
-    const input=document.createElement("input");input.className="form-control";input.placeholder="Column "+(i+1);input.required=true;input.value=old[i]||"";$("colNames").append(input);
+    const input=document.createElement("input");
+    input.className="form-control";input.placeholder="Header "+(i+1);
+    input.setAttribute("aria-label","Header "+(i+1));input.required=true;
+    input.value=old[i]||"";$("colNames").append(input);
   }
+  previewColumns();
 }
-$("colCount").oninput=drawColumns;
-window.addNewRegisterPrompt=()=>{$("newLedger").reset();$("colNames").replaceChildren();drawColumns();$("ledgerModal").classList.remove("hidden")};
+function previewColumns(){
+  $("columnPreview").innerHTML=Array.from($("colNames").children,(x,i)=>"<th>"+esc(x.value.trim()||"Column "+(i+1))+"</th>").join("");
+}
+$("colNames").oninput=previewColumns;
+$("colCount").oninput=()=>drawColumns();
+$("exampleHeaders").onclick=()=>{
+ if(Array.from($("colNames").children).some(x=>x.value.trim())&&!confirm("Replace the current header names with the office example?"))return;
+ $("colCount").value=6;drawColumns(officeExample);
+};
+function headerDialog(reg){
+  editingLedger=reg||null;
+  $("newLedger").reset();
+  $("ledgerName").value=reg?.name||"";
+  $("ledgerName").readOnly=!!reg;
+  $("colCount").readOnly=!!reg;
+  $("exampleHeaders").hidden=!!reg;
+  $("headerNote").textContent=reg?"Rename headers in their existing order. Each column keeps its entries.":"Type the headers in the order you want them printed. You can change every name in the example.";
+  $("ledgerHeading").textContent=reg?"Edit column headers":"Create office register";
+  $("saveLedger").textContent=reg?"Save headers":"Create register";
+  const values=reg?(reg.columns||oldHeads):[];
+  $("colCount").value=reg?values.length:4;
+  drawColumns(values);
+  $("ledgerModal").classList.remove("hidden");
+}
+window.addNewRegisterPrompt=()=>headerDialog(null);
+$("editHeaders").onclick=()=>{
+ const reg=state.registers.find(r=>r.id===state.activeRegId);
+ if(reg)headerDialog(reg);
+};
 $("newLedger").onsubmit=e=>{
   e.preventDefault();
   const name=$("ledgerName").value.trim(),columns=Array.from($("colNames").children,x=>x.value.trim());
+  if(!columns.length||columns.length!==$("colCount").valueAsNumber||!columns.every(Boolean)||new Set(columns.map(keyNo)).size!==columns.length)return alert("Use distinct, non-empty column names.");
+  if(editingLedger){
+    if(columns.length!==(editingLedger.columns||oldHeads).length)return alert("Keep the existing column count.");
+    const fields=[...$("regEntryForm").querySelectorAll("input")].map(el=>el.value);
+    editingLedger.columns=columns;
+    $("regEntryForm").dataset.reg="";
+    renderActiveRegister();
+    $("regEntryForm").querySelectorAll("input").forEach((el,i)=>el.value=fields[i]||"");
+    closeModal("ledgerModal");markDirty();return;
+  }
   if(!name||state.registers.some(r=>keyNo(r.name)===keyNo(name)))return alert("Choose a unique register name.");
-  if(!columns.every(Boolean)||new Set(columns.map(keyNo)).size!==columns.length)return alert("Use distinct column names.");
   const id="reg_"+crypto.randomUUID();
   state.registers.push({id,name,columns,entries:[]});
   closeModal("ledgerModal");markDirty();selectRegister(id);renderKPIsAndCharts();
