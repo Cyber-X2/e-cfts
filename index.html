@@ -260,7 +260,9 @@
     #appView { padding: 0; }
     .card { border: none; }
   }
-</style>
+.modal{max-height:90vh;overflow:auto}.bar-chart{overflow:auto}.bar-col{min-width:68px}.charts-grid>*{min-width:0}
+#syncIssue{background:var(--surface);padding:14px}#lateList p{font-size:13px}
+@media print{#regEntryForm,#syncIssue{display:none!important}}</style>
 </head>
 <body>
 
@@ -279,7 +281,7 @@
       Sign in with Google
     </button>
 
-<p style="text-align:center;color:#94a3b8;font-size:13px;margin-top:18px">Only the authorised Google account can access this workspace.<br>Locks after 30 minutes of inactivity.</p>
+<p style="text-align:center;color:#94a3b8;font-size:13px;margin-top:18px">Only the authorised Google account can access this workspace.<br>Locks after 30 minutes of inactivity. · V32.1</p>
 
   </div>
 </div>
@@ -340,7 +342,7 @@
       <div class="flex items-center gap-2" style="flex-wrap:wrap;">
         <div class="autosave-pill" title="Automatic save every 2.5 seconds">
           <span class="dot" id="asDot"></span>
-          <span id="asText">Auto-Saved</span>
+          <span id="asText">Connecting…</span>
           <input type="checkbox" id="asToggle" checked style="accent-color:var(--accent); cursor:pointer;" />
         </div>
         <span class="badge badge-orange" id="badgeMode">Offline Mode</span>
@@ -350,6 +352,8 @@
         <button class="btn btn-outline btn-sm" onclick="syncNow()">Sync</button>
       </div>
     </header>
+    <div id="syncIssue" class="card hidden" role="alert" style="border-color:#ef4444;position:sticky;top:0;z-index:10">
+    <strong id="syncMsg"></strong> <button class="btn btn-outline" onclick="exportBackupJSON()">Download draft</button> <button class="btn btn-outline" onclick="location.reload()">Reload</button></div>
 
     <!-- DASHBOARD TAB -->
     <section id="tab-dashboard" class="tab-section">
@@ -361,11 +365,11 @@
         <div class="kpi-card"><div class="kpi-label">Office Registers</div><div class="kpi-val" style="color:var(--blue);" id="kpiRegs">0</div></div>
       </div>
 
-      <div class="charts-grid">
+      <div id="lateList" role="alert"></div><div class="charts-grid">
         <div class="card">
           <div class="card-header">
             <div>
-              <h3>File Movements by Office / Desk</h3>
+              <h3>Currently pending by office / desk</h3>
               <div style="font-size:11.5px; color:var(--muted);">Numbers inside bars • Hover for File Nos • Click bar to filter table</div>
             </div>
             <button class="btn btn-outline btn-sm hidden" id="clearBarFilterBtn" onclick="clearBarFilter()">Clear Filter</button>
@@ -519,16 +523,8 @@
             <button class="btn btn-outline btn-sm" onclick="window.print()">Print Register</button>
           </div>
         </div>
-        <form id="regEntryForm" class="form-grid">
-          <div class="form-group"><label>Entry Date &amp; Time *</label><input type="datetime-local" id="reDateTime" class="form-control" required /></div>
-          <div class="form-group"><label>Ref / File No.</label><input id="reRef" class="form-control" placeholder="e.g. FILE/2026/0001" /></div>
-          <div class="form-group"><label>Particulars / Description *</label><input id="reDesc" class="form-control" placeholder="Entry details..." required /></div>
-          <div class="form-group"><label>Concerned Person / Officer *</label><input id="rePerson" class="form-control" placeholder="Officer / Engineer Name" required /></div>
-          <div class="form-group"><label>Qty / Detail</label><input id="reQty" class="form-control" placeholder="e.g. 10 Nos / Amount" /></div>
-          <div class="form-group"><label>Status</label><select id="reStatus" class="form-control"><option>Recorded</option><option>Pending</option><option>Verified</option><option>Completed</option></select></div>
-          <div class="form-group" style="grid-column:1/-1;"><label>Remarks</label><input id="reRemarks" class="form-control" placeholder="Remarks..." /></div>
-          <div><button type="submit" class="btn btn-accent">Add Register Entry</button></div>
-        </form>
+<form id="regEntryForm" class="form-grid"></form>
+
       </div>
 
       <div class="card">
@@ -606,14 +602,18 @@
   </div>
 </div>
 
-<!-- FILE MODAL -->
+<div id="ledgerModal" class="modal-backdrop hidden"><form class="modal" id="newLedger">
+<div class="card-header"><h3>Create office register</h3><button type="button" class="btn btn-outline" onclick="closeModal('ledgerModal')">Cancel</button></div>
+<label class="form-group">Register name<input id="ledgerName" class="form-control" required></label>
+<label class="form-group">Number of columns<input id="colCount" type="number" min="1" max="100" value="4" class="form-control" required></label>
+<div class="form-grid" id="colNames"></div><button class="btn btn-accent mt-3">Create register</button></form></div>
 <div id="fileModal" class="modal-backdrop hidden">
   <div class="modal">
     <div class="card-header"><h3 id="fmTitle">New Master File</h3><button class="btn btn-outline btn-sm" onclick="closeModal('fileModal')">✕</button></div>
     <form id="fileForm">
       <input type="hidden" id="fmId" />
       <div class="form-grid">
-        <div class="form-group"><label>File No. *</label><input id="fmNo" class="form-control" required /></div>
+        <div class="form-group"><label>File No. *</label><input id="fmNo" placeholder="Enter existing or new file number" class="form-control" required /></div>
         <div class="form-group"><label>Entry Type</label><select id="fmType" class="form-control"><option>Created New</option><option>Received / Diary Entry</option></select></div>
       </div>
       <div class="form-group"><label>Subject *</label><input id="fmSub" class="form-control" required /></div>
@@ -670,7 +670,26 @@ let quickUploadTarget = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
 const nowISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO=()=>nowISO().slice(0,10);
+const keyNo=v=>String(v||"").normalize("NFKC").replace(/\s+/g,"").toUpperCase();
+function duplicate(no,id){return state.files.find(f=>f.id!==id&&keyNo(f.fileNo)===keyNo(no))}
+function pending(f){return f.status==="Active"?(f.history||[]).findLast(h=>h.status==="Out"):null}
+function age(sent,today=todayISO()){
+  const [y,m,d]=sent.split("-").map(Number);
+  const due=Date.UTC(y,m,Math.min(d,new Date(Date.UTC(y,m+1,0)).getUTCDate()));
+  return {days:Math.max(0,(Date.parse(today)-Date.parse(sent))/86400000),late:Date.parse(today)>=due};
+}
+function duration(h){
+  if(!h||h.status!=="Out")return "";
+  const a=age(h.sentDate);
+  return '<div class="badge '+(a.late?'badge-red':'badge-orange')+'">'+a.days+' days pending'+(a.late?' · 1 month or more':'')+'</div>';
+}
+function movementLabel(h){
+  return esc(h.status)+(h.forwardDate?" · "+esc(h.forwardDate)+" → "+esc(h.forwardTo):"")+(h.closeDate?" · "+esc(h.closeDate):"");
+}
+let lastDay=todayISO();
+setInterval(()=>{if(deadline&&lastDay!==todayISO()){lastDay=todayISO();renderKPIsAndCharts();renderMasterTable();renderRecent();renderMovements();renderTrack()}},30000);
+
 const fmtDT = s => s ? s.replace("T", " ") : "—";
 
 function toast(msg) {
@@ -758,15 +777,16 @@ $("googleLoginBtn").addEventListener("click", async () => {
 
 const idleMs = 30 * 60 * 1000;
 let deadline=0, locked=false;
-async function lockWorkspace(){
+async function lockWorkspace(event){
+  if(event && dirty && !await saveAll() && !confirm("Changes have NOT been saved. Log out and discard this draft?"))return;
   if(locked)return;
   locked=true;
-  document.body.replaceChildren();
-  document.body.textContent="Workspace locked";
+  document.body.style.visibility="hidden";
+
   const finish=()=>location.replace(location.pathname);
   setTimeout(finish,3000);
   try {
-    if(dirty) await saveAll(true);
+    if(dirty&&!event) await saveAll(true);
     await fbMod.signOut(fbAuth);
   } finally { finish(); }
 }
@@ -797,24 +817,59 @@ function loadLocal() {
   } catch {}
 }
 
-async function saveAll(silent = false) {
-  if(appMode==="demo") try { localStorage.setItem(LS_STATE, JSON.stringify({ files: state.files, offices: state.offices, registers: state.registers })); } catch {}
-  if (appMode === "firebase" && fbDb) {
-    try {
-      await fbMod.setDoc(fbMod.doc(fbDb, "cfts_v32", "main_state"), {
-        files: state.files, offices: state.offices, registers: state.registers, updatedAt: nowISO()
-      });
-    } catch (e) { if (!silent) toast("Cloud Sync Error: " + e.message); }
-  }
-  dirty = false;
+let revision=0, serial=0, busy=null, conflict=false, failed=false;
+const docRef=()=>fbMod.doc(fbDb,"cfts_v32","main_state");
+function indicator(msg,error=""){
+  $("asText").textContent=msg;
+  $("asDot").className=error?"dot off":"dot"+(dirty?" saving":"");
+  $("syncIssue").classList.toggle("hidden",!error);
+  $("syncMsg").textContent=error;
 }
+function markDirty(){
+  dirty=true; serial++;
+  if(!conflict&&!failed)indicator($("asToggle").checked?"Unsaved changes":"Unsaved · Auto-save OFF");
+}
+function saveAll(){
+  if(busy)return busy;
+  if(conflict||!fbDb)return Promise.resolve(false);
+  if(!dirty)return Promise.resolve(true);
+  busy=commitPending().finally(()=>busy=null);
+  return busy;
+}
+async function commitPending(){
+  try{
+    while(dirty){
+      const ticket=serial, start=revision;
+      indicator("Saving…");
+      const data=structuredClone({files:state.files,registers:state.registers,offices:state.offices,
+        revision:start+1,updatedAt:nowISO()});
+      await fbMod.runTransaction(fbDb,async tx=>{
+        const ref=docRef(), snap=await tx.get(ref);
+        if((snap.exists()?snap.data().revision??0:0)!==start)throw Error("STALE");
+        tx.set(ref,data);
+      });
+      revision=start+1;dirty=serial!==ticket;
+    }
+    failed=false;
+    indicator("Cloud saved · "+new Date().toLocaleTimeString());
+    return true;
+  }catch(e){
+    failed=true;conflict=e.message==="STALE";
+    indicator("NOT SAVED",conflict?"Another session updated the database. Download this draft, reload and re-enter only your changes. Do not import the entire draft.":"Cloud save failed ("+(e.code||e.message)+"). Download your draft or retry Sync. Changes are lost on reload or lock.");
+    return false;
+  }
+}
+setInterval(()=>{if(dirty&&!failed&&$("asToggle").checked)void saveAll()},2500);
+window.addEventListener("online",()=>{if(dirty&&!conflict&&$("asToggle").checked)void saveAll()});
+window.addEventListener("beforeunload",e=>{if(dirty&&!locked){e.preventDefault();e.returnValue=""}});
+$("asToggle").onchange=()=>{if(!failed)indicator($("asToggle").checked?(dirty?"Unsaved changes":"Up to date"):"Auto-save OFF")};
 
 async function loadCloud() {
   if (appMode === "firebase" && fbDb) {
     try {
       const snap = await fbMod.getDocFromServer(fbMod.doc(fbDb, "cfts_v32", "main_state"));
       if (snap.exists()) {
-        const d = snap.data();
+        const d = snap.data();revision=d.revision??0;indicator("Cloud loaded");
         if (Array.isArray(d.files)) state.files = d.files;
         if (d.offices) state.offices = d.offices;
         if (Array.isArray(d.registers)) {
@@ -822,7 +877,7 @@ async function loadCloud() {
           state.activeRegId = state.registers[0]?.id ?? null;
         }
       } else {
-        await saveAll(true);
+        markDirty();if(!await saveAll())throw Error("Initial sync failed");
       }
     } catch (e) {
       toast("Firestore Error: " + e.message);
@@ -833,20 +888,6 @@ async function loadCloud() {
   }
 }
 
-setInterval(async () => {
-  if (!$("asToggle").checked) {
-    $("asDot").className = "dot off"; $("asText").textContent = "Auto-Save OFF"; return;
-  }
-  if (dirty) {
-    $("asDot").className = "dot saving"; $("asText").textContent = "Saving...";
-    await saveAll(true);
-    const t = new Date().toTimeString().slice(0, 8);
-    $("asDot").className = "dot"; $("asText").textContent = "Auto-Saved " + t;
-  }
-}, 2500);
-
-function markDirty() { dirty = true; }
-
 // JSON Import / Export (for Private office_data.json)
 window.triggerImportJSON = () => $("importJsonInp").click();
 $("importJsonInp").addEventListener("change", async e => {
@@ -856,6 +897,13 @@ $("importJsonInp").addEventListener("change", async e => {
 async function importOffice(text){
   try {
     const data = JSON.parse(text);
+    if(data.sourceRevision!=null && data.sourceRevision!==revision)return alert("Backup belongs to another revision. Reconcile manually before importing.");
+    if(data.files){
+      const nums=data.files.map(f=>keyNo(f.fileNo));
+      if(nums.includes("")||new Set(nums).size!==nums.length)return alert("Missing or duplicate file numbers in backup.");
+    }
+    if(!confirm("Replace the included lists with this backup?"))return;
+    $("regEntryForm").dataset.reg="";
     if (Array.isArray(data.files)) state.files = data.files;
     if (data.offices && data.offices.departmental && data.offices.interDepartmental) state.offices = data.offices;
     if (Array.isArray(data.registers)) {
@@ -863,8 +911,8 @@ async function importOffice(text){
       state.activeRegId = state.registers[0]?.id ?? null;
     }
     markDirty();
-    await saveAll(false);
     renderAll();
+    if(!await saveAll())return;
     toast("Office data imported & synced successfully!");
   } catch (err) {
     toast("Invalid JSON file: " + err.message);
@@ -872,7 +920,7 @@ async function importOffice(text){
 }
 
 window.exportBackupJSON = () => {
-  const payload = JSON.stringify({ files: state.files, offices: state.offices, registers: state.registers }, null, 2);
+  const payload = JSON.stringify({ sourceRevision:revision, files: state.files, offices: state.offices, registers: state.registers }, null, 2);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
   a.download = "eCFTS_Backup_" + todayISO() + ".json";
@@ -893,7 +941,7 @@ async function enterApp() {
   $("cfgProjectId").value = cfg.projectId || ""; $("cfgAppId").value = cfg.appId || "";
   $("cfgAllowedEmail").value = cfg.allowedEmail || "";
   $("cfgDriveUrl").value = cfg.driveUrl || "";
-  $("deptDate").value = todayISO(); $("interDate").value = todayISO(); $("reDateTime").value = nowISO();
+  $("deptDate").value = todayISO(); $("interDate").value = todayISO();
   renderAll();
 }
 
@@ -940,17 +988,18 @@ function renderKPIsAndCharts() {
   const closed = state.files.filter(f => f.status === "Closed").length;
   const active = total - closed;
   let retCnt = 0, outCnt = 0;
-  const byOffice = {};
+  const byOffice = Object.create(null);
 
-  state.files.forEach(f => {
-    (f.history || []).forEach(h => {
-      if (h.status === "Returned") retCnt++;
-      if (h.status === "Out") outCnt++;
-      const k = (h.sentTo || "Other").replace("Junior Engineer ", "JE ");
-      if (!byOffice[k]) byOffice[k] = [];
-      byOffice[k].push(f.fileNo);
-    });
+  const late=[];
+  state.files.forEach(f=>{
+    retCnt+=(f.history||[]).filter(h=>h.status==="Returned").length;
+    const h=pending(f);if(!h)return;
+    outCnt++;
+    const k=h.sentTo||"Other";
+    (byOffice[k]??=[]).push(f.fileNo);
+    if(age(h.sentDate).late)late.push([f,h]);
   });
+  $("lateList").innerHTML=late.length?'<div class="card" style="border-color:#ef4444"><strong>⚠ Pending for one month or more ('+late.length+')</strong>'+late.map(([f,h])=>'<p class="mt-2">'+esc(f.fileNo)+' · '+esc(h.sentTo)+' · '+esc(h.sentDate)+' '+duration(h)+'</p>').join("")+'</div>':"";
 
   $("kpiTotal").textContent = total; $("kpiActive").textContent = active;
   $("kpiOut").textContent = outCnt; $("kpiClosed").textContent = closed;
@@ -963,19 +1012,19 @@ function renderKPIsAndCharts() {
   $("cntDept").textContent = dCnt; $("cntInter").textContent = iCnt;
 
   // Bar Chart (Numbers inside bars)
-  const entries = Object.entries(byOffice).slice(0, 7);
+  const entries = Object.entries(byOffice).sort((a,b)=>b[1].length-a[1].length);
   const maxVal = Math.max(1, ...entries.map(e => e[1].length));
   $("barChart").innerHTML = entries.length ? entries.map(([office, fileNos]) => {
     const pct = Math.max(22, Math.round((fileNos.length / maxVal) * 100));
     const shortName = office.length > 14 ? office.slice(0, 13) + "…" : office;
     return `
-      <div class="bar-col" onclick="filterByBar('${esc(office)}')">
+      <div class="bar-col" data-office="${esc(office)}" onclick="filterByBar(this.dataset.office)">
         <div class="bar-tip"><strong>${esc(office)}</strong><br/>${fileNos.map(esc).join(", ")}</div>
         <div class="bar-rect" style="height:${pct}%;">${fileNos.length}</div>
         <div class="bar-label">${esc(shortName)}</div>
       </div>
     `;
-  }).join("") : `<div style="color:var(--muted); margin:auto;">No movements yet — click "Import Data" to load office setup</div>`;
+  }).join("") : `<div style="color:var(--muted); margin:auto;">No files currently out</div>`;
 
   // Uniform 25-bar Semi-Circular Gauge (Green = Returned, Red = Non-Returned)
   const totalMoves = retCnt + outCnt;
@@ -1010,18 +1059,18 @@ window.clearBarFilter = () => {
 function renderRecent() {
   const rows = [];
   state.files.forEach(f => (f.history || []).forEach(h => {
-    const k = (h.sentTo || "").replace("Junior Engineer ", "JE ");
-    if (state.barFilterOffice && k !== state.barFilterOffice) return;
+    const k=h.sentTo;
+    if (state.barFilterOffice && (k !== state.barFilterOffice || h!==pending(f))) return;
     rows.push({ ...h, fileNo: f.fileNo });
   }));
   rows.sort((a, b) => (b.sentDate || "").localeCompare(a.sentDate || ""));
-  $("recentBody").innerHTML = rows.slice(0, 12).map(r => `
+  $("recentBody").innerHTML = rows.slice(0,state.barFilterOffice?rows.length:12).map(r => `
     <tr>
       <td><strong>${esc(r.fileNo)}</strong></td>
       <td><span class="badge badge-muted">${esc(r.register)}</span></td>
       <td>${esc(r.sentBy)}</td><td>${esc(r.sentTo)}</td><td>${esc(r.sentDate)}</td><td>${esc(r.returnDate || "—")}</td>
       <td>${esc(r.purpose)}</td>
-      <td><span class="badge ${r.status==='Returned'?'badge-green':'badge-red'}">${esc(r.status)}</span></td>
+      <td><span class="badge ${r.status==='Returned'?'badge-green':'badge-red'}">${movementLabel(r)}</span>${duration(r)}</td>
       <td>${esc(r.remarks || "—")}</td>
     </tr>
   `).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">No movements found. Use "📥 Import Data" to load your office_data.json or add a new file.</td></tr>`;
@@ -1042,11 +1091,11 @@ function renderMasterTable() {
       <td><strong>${esc(f.fileNo)}</strong></td>
       <td>${esc(f.subject)}</td>
       <td><span class="badge badge-muted">${esc(f.entryType)}</span><div style="font-size:11px; color:var(--muted);">${fmtDT(f.createdAt)}</div></td>
-      <td><span class="badge ${f.status==='Closed'?'badge-red':'badge-green'}">${f.status}</span><div style="font-size:11px; color:var(--muted);">${esc(f.currentLocation)}</div></td>
+      <td><span class="badge ${f.status==='Closed'?'badge-red':'badge-green'}">${f.status}</span><div style="font-size:11px; color:var(--muted);">${esc(f.currentLocation)}</div>${duration(pending(f))}</td>
       <td>${atts || '<span style="color:var(--muted);">—</span>'}<div><button class="btn btn-outline btn-sm mt-2" onclick="triggerUpload('${f.id}')">+ Upload</button></div></td>
       <td>${esc(f.remarks || "—")}</td>
       <td style="white-space:nowrap;">
-        <button class="btn btn-outline btn-sm" onclick="openTrack('${f.id}')">Track</button>
+        <button class="btn btn-outline btn-sm" onclick="openTrack('${f.id}')">Track</button> <button class="btn btn-outline btn-sm" onclick="openFileModal('${f.id}')">Edit</button>
         ${f.status === "Active" ? `<button class="btn btn-red btn-sm" onclick="openCloseModal('${f.id}')">Close</button>` : `<button class="btn btn-green btn-sm" onclick="reopenFile('${f.id}')">Reopen</button>`}
       </td>
     </tr>`;
@@ -1071,6 +1120,7 @@ function renderDropdowns() {
   $("deptFile").innerHTML = opts; $("interFile").innerHTML = opts;
   $("deptTo").innerHTML = state.offices.departmental.map(o => `<option>${esc(o)}</option>`).join("");
   $("interTo").innerHTML = state.offices.interDepartmental.map(o => `<option>${esc(o)}</option>`).join("");
+  setupSender("dept");setupSender("inter");
   $("trackSelect").innerHTML = state.files.map(f => `<option value="${f.id}">${esc(f.fileNo)} — ${esc(f.subject)} [${f.status}]</option>`).join("");
 }
 
@@ -1082,9 +1132,9 @@ function renderMovements() {
       <tr>
         <td><strong>${esc(r.fileNo)}</strong></td><td>${esc(r.sentBy)}</td><td>${esc(r.sentTo)}</td>
         <td>${esc(r.sentDate)}</td><td>${esc(r.returnDate || "—")}</td><td>${esc(r.purpose)}</td>
-        <td><span class="badge ${r.status==='Returned'?'badge-green':'badge-red'}">${esc(r.status)}</span></td>
+        <td><span class="badge ${r.status==='Returned'?'badge-green':'badge-red'}">${movementLabel(r)}</span>${duration(r)}</td>
         <td>${esc(r.remarks || "—")}</td>
-        <td>${r.status==='Out' ? `<button class="btn btn-green btn-sm" onclick="markReturned('${r.fid}','${r.id}')">Return</button>` : 'Done'}</td>
+        <td>${r.status==='Out' ? `<button class="btn btn-green btn-sm" onclick="markReturned('${r.fid}','${r.id}')">Return</button> <button class="btn btn-outline btn-sm" onclick="forwardFile('${r.fid}','dept')">Forward within dept</button> <button class="btn btn-outline btn-sm" onclick="forwardFile('${r.fid}','inter')">Forward to other dept</button>` : 'Done'}</td>
       </tr>
     `).join("") || `<tr><td colspan="9" style="text-align:center; color:var(--muted);">No entries.</td></tr>`;
   };
@@ -1106,72 +1156,85 @@ window.selectRegister = id => {
   renderActiveRegister();
 };
 
-function renderActiveRegister() {
-  const reg = state.registers.find(r => r.id === state.activeRegId) || state.registers[0];
-  if (!reg) {
-    $("activeRegTitle").textContent = "Use + Add New Register to get started";
-    $("regLedgerBody").replaceChildren();
-    return;
+const oldHeads=["Date & Time","Reference","Particulars","Person","Quantity","Status","Remarks"];
+const rowValues=e=>e.cells||[e.dt,e.ref,e.desc,e.person,e.qty,e.status,e.remarks];
+function renderActiveRegister(){
+  const reg=state.registers.find(r=>r.id===state.activeRegId);
+  const form=$("regEntryForm");
+  if(!reg){form.replaceChildren();$("activeRegTitle").textContent="Use + Add New Register";$("regLedgerBody").replaceChildren();return}
+  const headers=reg.columns||oldHeads;
+  if(form.dataset.reg!==reg.id){
+    form.dataset.reg=reg.id;
+    form.innerHTML=headers.map((h,i)=>'<label class="form-group">'+esc(h)+'<input class="form-control" name="field'+i+'"></label>').join("")+'<div><button class="btn btn-accent">Add Register Entry</button></div>';
   }
-  $("activeRegTitle").textContent = reg.name + " (" + reg.entries.length + " Entries)";
-  $("regLedgerBody").innerHTML = reg.entries.map((e, idx) => `
-    <tr>
-      <td>${fmtDT(e.dt)}</td><td><strong>${esc(e.ref || "—")}</strong></td><td>${esc(e.desc)}</td>
-      <td>${esc(e.person)}</td><td>${esc(e.qty || "—")}</td>
-      <td><span class="badge badge-blue">${esc(e.status)}</span></td><td>${esc(e.remarks || "—")}</td>
-      <td class="no-print"><button class="btn btn-red btn-sm" onclick="delRegEntry(${idx})">Del</button></td>
-    </tr>
-  `).join("") || `<tr><td colspan="8" style="text-align:center; color:var(--muted);">No entries in this register yet.</td></tr>`;
+  $("activeRegTitle").textContent=reg.name+" ("+reg.entries.length+" entries)";
+  $("regLedgerBody").closest("table").querySelector("thead").innerHTML="<tr>"+headers.map(h=>"<th>"+esc(h)+"</th>").join("")+"<th>Action</th></tr>";
+  $("regLedgerBody").innerHTML=reg.entries.map((e,i)=>'<tr>'+rowValues(e).map(x=>'<td>'+esc(x??"")+'</td>').join("")+'<td><button class="btn btn-red btn-sm" onclick="delRegEntry('+i+')">Delete</button></td></tr>').join("");
 }
-
-$("regEntryForm").addEventListener("submit", e => {
+$("regEntryForm").onsubmit=e=>{
   e.preventDefault();
-  const reg = state.registers.find(r => r.id === state.activeRegId);
-  if (!reg) return;
-  reg.entries.unshift({
-    dt: $("reDateTime").value, ref: $("reRef").value.trim(), desc: $("reDesc").value.trim(),
-    person: $("rePerson").value.trim(), qty: $("reQty").value.trim(), status: $("reStatus").value, remarks: $("reRemarks").value.trim()
-  });
-  e.target.reset(); $("reDateTime").value = nowISO();
-  markDirty(); renderActiveRegister(); toast("Register entry saved!");
-});
-window.delRegEntry = idx => {
-  const reg = state.registers.find(r => r.id === state.activeRegId);
-  if (!reg || !confirm("Delete entry?")) return;
-  reg.entries.splice(idx, 1); markDirty(); renderActiveRegister();
+  const r=state.registers.find(r=>r.id===state.activeRegId);
+  const cells=Array.from(new FormData(e.target).values(),v=>v.trim());
+  if(!r||!cells.some(Boolean))return alert("Enter at least one value.");
+  r.entries.unshift({cells});e.target.reset();markDirty();renderActiveRegister();
 };
-window.addNewRegisterPrompt = () => {
-  const name = prompt("Enter New Register Name:");
-  if (!name || !name.trim()) return;
-  const id = "reg_" + Date.now();
-  state.registers.push({ id, name: name.trim(), entries: [] });
-  markDirty(); selectRegister(id); toast("New register added!");
+window.delRegEntry=i=>{
+  const reg=state.registers.find(r=>r.id===state.activeRegId);
+  if(reg&&confirm("Delete this entry?")){reg.entries.splice(i,1);markDirty();renderActiveRegister()}
 };
-
-// Movement & File Form Submissions
-function submitMove(e, reg, p) {
-  e.preventDefault();
-  const f = state.files.find(x => x.id === $(p + "File").value);
-  if (!f) return;
-  const ret = $(p + "Ret").value;
-  f.history.push({
-    id: "m_" + Date.now(), register: reg, sentBy: $(p + "By").value.trim(), sentTo: $(p + "To").value,
-    sentDate: $(p + "Date").value, returnDate: ret, purpose: $(p + "Purpose").value.trim(),
-    remarks: $(p + "Remarks").value.trim(), status: ret ? "Returned" : "Out"
-  });
-  f.currentLocation = ret ? "In Office" : ("Out: " + $(p + "To").value);
-  e.target.reset(); $(p + "Date").value = todayISO();
-  markDirty(); renderAll(); toast(reg + " movement saved!");
+function drawColumns(){
+  const n=$("colCount").valueAsNumber;
+  if(!$("colCount").checkValidity()||!n)return;
+  const old=Array.from($("colNames").children,x=>x.value);
+  $("colNames").replaceChildren();
+  for(let i=0;i<n;i++){
+    const input=document.createElement("input");input.className="form-control";input.placeholder="Column "+(i+1);input.required=true;input.value=old[i]||"";$("colNames").append(input);
+  }
 }
-$("deptForm").addEventListener("submit", e => submitMove(e, "Departmental", "dept"));
-$("interForm").addEventListener("submit", e => submitMove(e, "Inter-Departmental", "inter"));
-
-window.markReturned = (fid, mid) => {
-  const f = state.files.find(x => x.id === fid);
-  const m = f && f.history.find(x => x.id === mid);
-  if (!m) return;
-  m.returnDate = todayISO(); m.status = "Returned"; f.currentLocation = "In Office";
-  markDirty(); renderAll(); toast("Marked Returned!");
+$("colCount").oninput=drawColumns;
+window.addNewRegisterPrompt=()=>{$("newLedger").reset();$("colNames").replaceChildren();drawColumns();$("ledgerModal").classList.remove("hidden")};
+$("newLedger").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("ledgerName").value.trim(),columns=Array.from($("colNames").children,x=>x.value.trim());
+  if(!name||state.registers.some(r=>keyNo(r.name)===keyNo(name)))return alert("Choose a unique register name.");
+  if(!columns.every(Boolean)||new Set(columns.map(keyNo)).size!==columns.length)return alert("Use distinct column names.");
+  const id="reg_"+crypto.randomUUID();
+  state.registers.push({id,name,columns,entries:[]});
+  closeModal("ledgerModal");markDirty();selectRegister(id);renderKPIsAndCharts();
+};
+function submitMove(e,reg,p){
+  e.preventDefault();
+  const f=state.files.find(x=>x.id===$(p+"File").value&&x.status==="Active");
+  if(!f)return;
+  const prev=pending(f),sent=$(p+"Date").value,ret=$(p+"Ret").value,to=$(p+"To").value;
+  if(sent<f.createdAt.slice(0,10)||sent>todayISO()||ret>todayISO()||(ret&&ret<sent)||(prev&&sent<prev.sentDate))return alert("Check the movement dates.");
+  if(prev&&keyNo(prev.sentTo)===keyNo(to))return alert("Already pending here. Record the return first.");
+  if(prev&&!confirm("Forward "+f.fileNo+" directly from "+prev.sentTo+" to "+to+"? The previous movement will be marked Forwarded."))return;
+  if(prev)Object.assign(prev,{status:"Forwarded",forwardDate:sent,forwardTo:to});
+  f.history.push({id:"m_"+crypto.randomUUID(),register:reg,sentBy:prev?prev.sentTo:$(p+"By").value.trim(),sentTo:to,sentDate:sent,
+    returnDate:ret,purpose:$(p+"Purpose").value.trim(),remarks:$(p+"Remarks").value.trim(),status:ret?"Returned":"Out"});
+  f.currentLocation=ret?"In Office":"Out: "+to;
+  e.target.reset();$(p+"Date").value=todayISO();markDirty();renderAll();
+}
+function setupSender(p){
+  const f=state.files.find(x=>x.id===$(p+"File").value),h=f&&pending(f),input=$(p+"By");
+  if(h||input.readOnly)input.value=h?.sentTo||"";
+  input.readOnly=!!h;
+}
+for(const p of ["dept","inter"])$(p+"File").onchange=()=>setupSender(p);
+window.forwardFile=(fid,p)=>{
+  switchTab(p);
+  $(p+"File").value=fid;setupSender(p);$(p+"To").focus();
+};
+$("deptForm").onsubmit=e=>submitMove(e,"Departmental","dept");
+$("interForm").onsubmit=e=>submitMove(e,"Inter-Departmental","inter");
+window.markReturned=(fid,mid)=>{
+  const f=state.files.find(x=>x.id===fid),m=f&&pending(f);
+  if(!m||m.id!==mid)return;
+  const date=prompt("Actual return date (YYYY-MM-DD)",todayISO());
+  if(date===null)return;
+  if(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||date<m.sentDate||date>todayISO())return alert("Invalid return date.");
+  m.returnDate=date;m.status="Returned";f.currentLocation="In Office";markDirty();renderAll();
 };
 
 // Modals & Drive Upload
@@ -1206,33 +1269,53 @@ $("quickUploadInp").addEventListener("change", async e => {
   } catch (err) { toast("Upload Error: " + err.message); }
 });
 
-window.openFileModal = () => {
-  $("fileForm").reset(); $("fmNo").value = "ENG/2026/" + String(state.files.length + 1).padStart(4, "0");
-  $("fmDt").value = nowISO(); $("fileModal").classList.remove("hidden");
+window.openFileModal=id=>{
+  const f=state.files.find(x=>x.id===id);
+  $("fileForm").reset();$("fmTitle").textContent=f?"Edit Master File":"New Master File";
+  $("fmId").value=f?.id||"";$("fmNo").value=f?.fileNo||"";$("fmDt").value=f?.createdAt||nowISO();
+  $("fmSub").value=f?.subject||"";$("fmRem").value=f?.remarks||"";$("fmType").value=f?.entryType||"Created New";
+  $("fileModal").classList.remove("hidden");$("fmNo").focus();
 };
-window.closeModal = id => $(id).classList.add("hidden");
-
-$("fileForm").addEventListener("submit", async e => {
+window.closeModal=id=>$(id).classList.add("hidden");
+$("fileForm").onsubmit=async e=>{
   e.preventDefault();
-  const obj = {
-    id: "f_" + Date.now(), fileNo: $("fmNo").value.trim(), subject: $("fmSub").value.trim(),
-    entryType: $("fmType").value, createdAt: $("fmDt").value, status: "Active",
-    currentLocation: "In Office", remarks: $("fmRem").value.trim(), attachments: [], history: []
-  };
-  const fi = $("fmFile").files[0];
-  if (fi) { try { obj.attachments.push(await uploadDrive(fi, obj.fileNo)); } catch (err) { toast(err.message); } }
-  state.files.unshift(obj); closeModal("fileModal"); markDirty(); renderAll(); toast("Master file added!");
-});
-
-window.openCloseModal = id => { $("clId").value = id; $("clDt").value = nowISO(); $("closeModal").classList.remove("hidden"); };
-$("closeForm").addEventListener("submit", e => {
+  const id=$("fmId").value,old=state.files.find(x=>x.id===id),fileNo=$("fmNo").value.trim(),subject=$("fmSub").value.trim();
+  if(!fileNo||!subject)return alert("Enter the file number and subject.");
+  const dup=duplicate(fileNo,id);
+  if(dup)return alert("Duplicate file number: "+dup.fileNo+" — "+dup.subject+" ("+dup.status+"). Edit the existing file or use another number.");
+  const fields={fileNo,subject,entryType:$("fmType").value,createdAt:$("fmDt").value,remarks:$("fmRem").value.trim()};
+  const obj=old||{id:"f_"+crypto.randomUUID(),status:"Active",currentLocation:"In Office",attachments:[],history:[]};
+  const fi=$("fmFile").files[0],btn=e.target.querySelector('[type=submit]');
+  if(btn.disabled)return;
+  btn.disabled=true;
+  try{
+    if(fi){const a=await uploadDrive(fi,fileNo);(obj.attachments??=[]).push(a)}
+    Object.assign(obj,fields);
+    if(!old)state.files.unshift(obj);
+    closeModal("fileModal");markDirty();renderAll();
+  }catch(err){alert("Could not save file: "+err.message)}
+  finally{btn.disabled=false}
+};
+window.openCloseModal=id=>{
+  const f=state.files.find(x=>x.id===id);
+  $("closeForm").reset();$("clId").value=id;$("clDt").value=nowISO();
+  $("clRem").previousElementSibling.textContent=pending(f)?"Closing remarks required · File with "+pending(f).sentTo:"Closing remarks";
+  $("clRem").required=!!pending(f);$("clRem").placeholder=pending(f)?"Required: reason for closing without return":"Optional";
+  $("closeModal").classList.remove("hidden");
+};
+$("closeForm").onsubmit=e=>{
   e.preventDefault();
-  const f = state.files.find(x => x.id === $("clId").value);
-  if (!f) return;
-  f.status = "Closed"; f.almirahNo = $("clAlm").value.trim(); f.closedAt = $("clDt").value;
-  f.closingRemarks = $("clRem").value.trim(); f.currentLocation = "Closed (" + f.almirahNo + ")";
-  closeModal("closeModal"); markDirty(); renderAll(); toast("File Closed!");
-});
+  const f=state.files.find(x=>x.id===$("clId").value);
+  if(!f)return;
+  const h=pending(f),note=$("clRem").value.trim(),date=$("clDt").value;
+  if(h&&!note)return alert("Closing remarks are required while this file is out.");
+  if(date<f.createdAt||date>nowISO()||(h&&date.slice(0,10)<h.sentDate))return alert("Check closing date.");
+  for(const m of f.history)if(m.status==="Out")Object.assign(m,{status:"Closed without return",closeDate:date,remarks:[m.remarks,note].filter(Boolean).join(" · ")});
+  f.status="Closed";f.almirahNo=$("clAlm").value.trim();f.closedAt=date;
+  f.closingRemarks=note;f.currentLocation="Closed ("+f.almirahNo+")";
+  closeModal("closeModal");markDirty();renderAll();
+};
+
 window.reopenFile = id => {
   const f = state.files.find(x => x.id === id);
   if (!f) return;
@@ -1249,7 +1332,7 @@ window.renderTrack = () => {
     <p class="mt-2"><strong>Location:</strong> ${esc(f.currentLocation)} | <strong>Entry:</strong> ${fmtDT(f.createdAt)}</p>
     <h4 class="mt-3 mb-3">Movement History</h4>
     ${(f.history||[]).map(h => `<div style="padding:8px; border-left:3px solid var(--accent); margin-bottom:8px; background:var(--surface-2); border-radius:6px;">
-      <strong>${esc(h.register)}:</strong> ${esc(h.sentBy)} → ${esc(h.sentTo)} (${esc(h.status)})<br/>
+      <strong>${esc(h.register)}:</strong> ${esc(h.sentBy)} → ${esc(h.sentTo)} (${movementLabel(h)})</strong>${duration(h)}<br/>
       <small style="color:var(--muted);">Sent: ${esc(h.sentDate)} | Return: ${esc(h.returnDate||"—")} | Purpose: ${esc(h.purpose)}</small>
     </div>`).join("") || "<p style='color:var(--muted);'>No movements.</p>"}
   </div>`;
@@ -1289,11 +1372,11 @@ window.saveCloudConfig = () => {
   toast("Config saved! Logout karke live login karein.");
 };
 window.clearCloudConfig = () => { localStorage.removeItem(LS_CFG); toast("Config cleared."); };
-window.syncNow = async () => { await saveAll(false); toast("Synced!"); };
+window.syncNow = async () => { if(dirty)await saveAll();else toast("No pending local changes."); };
 
 // CSV Exports
 function dlCSV(name, rows) {
-  const csv = rows.map(r => r.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
+  const csv = "\uFEFF"+rows.map(r => r.map(v => `"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type:"text/csv" })); a.download = name; a.click();
 }
 window.exportMasterCSV = m => {
@@ -1301,13 +1384,13 @@ window.exportMasterCSV = m => {
   dlCSV(m==="closed"?"CFTS_Closed.csv":"CFTS_Master.csv", [["File No","Subject","Type","Date","Status","Location","Remarks"], ...list.map(f=>[f.fileNo,f.subject,f.entryType,f.createdAt,f.status,f.currentLocation,f.remarks])]);
 };
 window.exportMoveCSV = reg => {
-  const rows = [["File No","Sent By","Sent To","Sent Date","Return Date","Purpose","Status","Remarks"]];
-  state.files.forEach(f => (f.history||[]).forEach(h => { if (h.register===reg) rows.push([f.fileNo,h.sentBy,h.sentTo,h.sentDate,h.returnDate,h.purpose,h.status,h.remarks]); }));
+  const rows = [["File No","Sent By","Sent To","Sent Date","Return Date","Purpose","Status","Remarks","Forwarded To","Forward Date","Closed","Pending Days"]];
+  state.files.forEach(f => (f.history||[]).forEach(h => { if (h.register===reg) rows.push([f.fileNo,h.sentBy,h.sentTo,h.sentDate,h.returnDate,h.purpose,h.status,h.remarks,h.forwardTo,h.forwardDate,h.closeDate,h.status==="Out"?age(h.sentDate).days:""]); }));
   dlCSV(`CFTS_${reg}.csv`, rows);
 };
 window.exportActiveRegCSV = () => {
   const reg = state.registers.find(r => r.id === state.activeRegId); if (!reg) return;
-  dlCSV(reg.name.replace(/[^a-z0-9]/gi,"_") + ".csv", [["Date/Time","Ref","Particulars","Person","Qty","Status","Remarks"], ...reg.entries.map(e=>[e.dt,e.ref,e.desc,e.person,e.qty,e.status,e.remarks])]);
+  dlCSV(reg.name.replace(/[\\/:*?"<>|]/g,"_")+".csv",[reg.columns||oldHeads,...reg.entries.map(rowValues)]);
 };
 </script>
 </body>
