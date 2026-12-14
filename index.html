@@ -279,26 +279,8 @@
       Sign in with Google
     </button>
 
-    <div style="text-align:center; color:#64748b; font-size:11.5px; margin:14px 0;">— OR LOGIN WITH EMAIL &amp; PASSWORD —</div>
+<p style="text-align:center;color:#94a3b8;font-size:13px;margin-top:18px">Only the authorised Google account can access this workspace.<br>Locks after 10 minutes of inactivity.</p>
 
-    <form id="passwordLoginForm">
-      <div class="form-group">
-        <label>Authorized Email</label>
-        <input type="email" id="loginEmail" class="form-control" placeholder="Enter your authorized email" required />
-      </div>
-      <div class="form-group">
-        <label>Password</label>
-        <input type="password" id="loginPassword" class="form-control" placeholder="Enter Firebase password" required />
-      </div>
-      <button type="submit" class="btn btn-outline" style="width:100%; padding:9px;">Login with Password</button>
-    </form>
-
-    <div style="text-align:center; color:#64748b; font-size:11.5px; margin:14px 0;">— OFFLINE MODE &amp; CLOUD SETUP —</div>
-
-    <div class="flex gap-2">
-      <button type="button" id="demoModeBtn" class="btn btn-outline" style="flex:1;">Enter Offline Mode</button>
-      <button type="button" id="setupFromLoginBtn" class="btn btn-outline" style="flex:1;">Firebase &amp; Drive Setup</button>
-    </div>
   </div>
 </div>
 
@@ -716,11 +698,12 @@ async function loadFirebaseSDK() {
 
 async function ensureFirebase() {
   const cfg = getCfg();
-  if (!hasFbCfg(cfg)) return false;
+  if (!hasFbCfg(cfg) || cfg.projectId !== "central-file-tracking-system" || cfg.authDomain !== "central-file-tracking-system.firebaseapp.com") return false;
   const m = await loadFirebaseSDK();
   if (!fbAuth) {
     const app = m.initializeApp({ apiKey: cfg.apiKey, authDomain: cfg.authDomain, projectId: cfg.projectId, appId: cfg.appId });
     fbAuth = m.getAuth(app);
+    await m.setPersistence(fbAuth,m.inMemoryPersistence);
     fbDb = m.getFirestore(app);
   }
   return true;
@@ -731,7 +714,6 @@ function checkAllowedEmail(email) {
   if (!cfg.allowedEmail) return true;
   return (email || "").toLowerCase() === cfg.allowedEmail.trim().toLowerCase();
 }
-
 
 // Auto-load Firebase & Drive config passed securely via e-CFTS.bat URL hash (#cfg=...)
 (function applyBatAutoConfig() {
@@ -750,12 +732,12 @@ function checkAllowedEmail(email) {
           driveUrl: du || cur.driveUrl || ""
         };
         localStorage.setItem(LS_CFG, JSON.stringify(merged));
-        if (merged.allowedEmail && $("loginEmail")) $("loginEmail").value = merged.allowedEmail;
+
       }
       history.replaceState(null, "", location.pathname + location.search);
     } else {
       const cur = getCfg();
-      if (cur.allowedEmail && $("loginEmail")) $("loginEmail").value = cur.allowedEmail;
+
     }
   } catch (e) {}
 })();
@@ -763,11 +745,11 @@ function checkAllowedEmail(email) {
 // Auth Buttons
 $("googleLoginBtn").addEventListener("click", async () => {
   try {
-    if (!(await ensureFirebase())) { loginAlert("Pehle 'Firebase & Drive Setup' mein config save karein, ya Offline Mode use karein."); return; }
+    if (!(await ensureFirebase())) { loginAlert("Open e-CFTS.bat once on this device to connect your workspace."); return; }
     const prov = new fbMod.GoogleAuthProvider();
     prov.setCustomParameters({ prompt: "select_account" });
     const res = await fbMod.signInWithPopup(fbAuth, prov);
-    if (!checkAllowedEmail(res.user.email)) {
+    if (!res.user.emailVerified || !checkAllowedEmail(res.user.email)) {
       await fbMod.signOut(fbAuth);
       loginAlert("Access Denied! Unauthorized email account.");
       return;
@@ -777,26 +759,30 @@ $("googleLoginBtn").addEventListener("click", async () => {
   } catch (e) { loginAlert(e.message); }
 });
 
-$("passwordLoginForm").addEventListener("submit", async e => {
-  e.preventDefault();
+const idleMs = 600000;
+let deadline=0, locked=false;
+async function lockWorkspace(){
+  if(locked)return;
+  locked=true;
+  document.body.replaceChildren();
+  document.body.textContent="Workspace locked";
+  const finish=()=>location.replace(location.pathname);
+  setTimeout(finish,3000);
   try {
-    if (!(await ensureFirebase())) { loginAlert("Pehle 'Firebase & Drive Setup' mein config save karein."); return; }
-    const email = $("loginEmail").value.trim();
-    const res = await fbMod.signInWithEmailAndPassword(fbAuth, email, $("loginPassword").value);
-    if (!checkAllowedEmail(res.user.email)) {
-      await fbMod.signOut(fbAuth); loginAlert("Access Denied!"); return;
-    }
-    appMode = "firebase";
-    await enterApp();
-  } catch (err) { loginAlert(err.message); }
-});
-
-$("demoModeBtn").addEventListener("click", () => { appMode = "demo"; enterApp(); });
-$("setupFromLoginBtn").addEventListener("click", async () => { appMode = "demo"; await enterApp(); switchTab("setup"); });
-$("logoutBtn").addEventListener("click", async () => {
-  if (appMode === "firebase" && fbAuth) await fbMod.signOut(fbAuth);
-  location.reload();
-});
+    if(dirty) await saveAll(true);
+    await fbMod.signOut(fbAuth);
+  } finally { finish(); }
+}
+function checkIdle(e){
+  if(!deadline || locked) return;
+  const now=Date.now();
+  if(now>=deadline){e?.preventDefault();e?.stopImmediatePropagation();void lockWorkspace();return;}
+  if(e?.isTrusted && ["pointerdown","pointermove","keydown","wheel","touchstart","input"].includes(e.type)) deadline=now+idleMs;
+}
+for(const type of ["pointerdown","pointermove","keydown","wheel","touchstart","input","focus","pageshow","visibilitychange","click"])
+  window.addEventListener(type,checkIdle,true);
+setInterval(checkIdle,1000);
+$("logoutBtn").addEventListener("click",lockWorkspace);
 
 // Storage & Auto-Save (Every 2.5s)
 function loadLocal() {
@@ -829,7 +815,7 @@ async function saveAll(silent = false) {
 async function loadCloud() {
   if (appMode === "firebase" && fbDb) {
     try {
-      const snap = await fbMod.getDoc(fbMod.doc(fbDb, "cfts_v32", "main_state"));
+      const snap = await fbMod.getDocFromServer(fbMod.doc(fbDb, "cfts_v32", "main_state"));
       if (snap.exists()) {
         const d = snap.data();
         if (Array.isArray(d.files)) state.files = d.files;
@@ -843,7 +829,7 @@ async function loadCloud() {
       }
     } catch (e) {
       toast("Firestore Error: " + e.message);
-      appMode="demo"; location.reload(); throw e;
+      appMode="demo"; await fbMod.signOut(fbAuth); throw Error(e.code==="permission-denied"?"Only the authorised Google account can sign in.":"Could not verify access. Check your connection.");
     }
   } else {
     loadLocal();
@@ -898,6 +884,8 @@ window.exportBackupJSON = () => {
 };
 
 async function enterApp() {
+  await loadCloud();
+  deadline=Date.now()+idleMs;
   $("loginView").classList.add("hidden");
   $("appView").classList.remove("hidden");
   const cfg = getCfg();
@@ -908,7 +896,6 @@ async function enterApp() {
   $("cfgProjectId").value = cfg.projectId || ""; $("cfgAppId").value = cfg.appId || "";
   $("cfgAllowedEmail").value = cfg.allowedEmail || "";
   $("cfgDriveUrl").value = cfg.driveUrl || "";
-  await loadCloud();
   $("deptDate").value = todayISO(); $("interDate").value = todayISO(); $("reDateTime").value = nowISO();
   renderAll();
 }
