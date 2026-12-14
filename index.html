@@ -572,7 +572,7 @@
       <div class="card">
         <div class="card-header"><h3>1. Private Office Data Import / Backup (JSON)</h3></div>
         <p style="font-size:12.5px; color:var(--muted); margin-bottom:10px;">
-          Apni private <strong>office_data.json</strong> file ko yahan 1 click mein import karein — saare Offices, JEs, 18 Registers aur Master Files turant load aur Firebase Cloud mein sync ho jayenge.
+          Import your private JSON backup. Only the lists included in the backup will be replaced.
         </p>
         <div class="flex gap-2" style="flex-wrap:wrap;">
           <button class="btn btn-accent" onclick="triggerImportJSON()">📥 Import office_data.json</button>
@@ -652,10 +652,7 @@ const BLANK_OFFICES = {
   interDepartmental: ["Administration", "Accounts", "Stores"]
 };
 
-const BLANK_REGISTERS = [
-  { id: "reg_1", name: "General Stock Register", entries: [] },
-  { id: "reg_2", name: "Service & Maintenance Register", entries: [] }
-];
+const BLANK_REGISTERS = [];
 
 let appMode = "demo";
 let fbMod = null, fbAuth = null, fbDb = null;
@@ -664,7 +661,7 @@ let state = {
   files: [],
   offices: JSON.parse(JSON.stringify(BLANK_OFFICES)),
   registers: JSON.parse(JSON.stringify(BLANK_REGISTERS)),
-  activeRegId: "reg_1",
+  activeRegId: null,
   masterFilter: "all",
   barFilterOffice: null
 };
@@ -792,9 +789,9 @@ function loadLocal() {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed.files)) state.files = parsed.files;
       if (parsed.offices) state.offices = parsed.offices;
-      if (Array.isArray(parsed.registers) && parsed.registers.length) {
+      if (Array.isArray(parsed.registers)) {
         state.registers = parsed.registers;
-        state.activeRegId = state.registers[0].id;
+        state.activeRegId = state.registers[0]?.id ?? null;
       }
     }
   } catch {}
@@ -820,9 +817,9 @@ async function loadCloud() {
         const d = snap.data();
         if (Array.isArray(d.files)) state.files = d.files;
         if (d.offices) state.offices = d.offices;
-        if (Array.isArray(d.registers) && d.registers.length) {
+        if (Array.isArray(d.registers)) {
           state.registers = d.registers;
-          state.activeRegId = state.registers[0].id;
+          state.activeRegId = state.registers[0]?.id ?? null;
         }
       } else {
         await saveAll(true);
@@ -861,9 +858,9 @@ async function importOffice(text){
     const data = JSON.parse(text);
     if (Array.isArray(data.files)) state.files = data.files;
     if (data.offices && data.offices.departmental && data.offices.interDepartmental) state.offices = data.offices;
-    if (Array.isArray(data.registers) && data.registers.length) {
+    if (Array.isArray(data.registers)) {
       state.registers = data.registers;
-      state.activeRegId = state.registers[0].id;
+      state.activeRegId = state.registers[0]?.id ?? null;
     }
     markDirty();
     await saveAll(false);
@@ -1111,7 +1108,11 @@ window.selectRegister = id => {
 
 function renderActiveRegister() {
   const reg = state.registers.find(r => r.id === state.activeRegId) || state.registers[0];
-  if (!reg) return;
+  if (!reg) {
+    $("activeRegTitle").textContent = "Use + Add New Register to get started";
+    $("regLedgerBody").replaceChildren();
+    return;
+  }
   $("activeRegTitle").textContent = reg.name + " (" + reg.entries.length + " Entries)";
   $("regLedgerBody").innerHTML = reg.entries.map((e, idx) => `
     <tr>
