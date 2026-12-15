@@ -289,7 +289,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="loginView">
  <div class="login-card">
-  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.5</p></div>
+  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.6</p></div>
   <div id="loginAlert" role="alert" class="alert-box hidden"></div>
   <form id="pinLogin" class="hidden">
    <p id="trustLabel"></p>
@@ -723,7 +723,7 @@ body:has(#scanView[open]){overflow:hidden}
 </style>
 <dialog id="scanView" aria-labelledby="scanTitle">
 <header><strong id="scanTitle"></strong><button class="btn btn-outline btn-sm" id="scanExpand">Expand</button><button class="btn btn-outline btn-sm" autofocus id="scanClose">✕ Close</button></header>
-<footer>Preview unavailable? Check your Google Drive access or <a id="scanLink" target="_blank" rel="noopener noreferrer">open in Drive ↗</a>.</footer>
+<footer><span id="viewMsg"></span><a id="scanLink" hidden download>Download copy</a></footer>
 </dialog>
 <script>
 const LS_STATE = "ecfts_v32_clean_state_v1";
@@ -1243,37 +1243,53 @@ window.setMasterFilter = (val, btn) => {
 const scanView=$("scanView");
 $("scanClose").onclick=()=>scanView.close();
 $("scanExpand").onclick=()=>{$("scanExpand").textContent=scanView.classList.toggle("expanded")?"Restore":"Expand"};
+let previewSeq=0,previewBlob="";
 scanView.onclose=()=>{
- scanView.querySelector("iframe")?.remove();
+ ++previewSeq;
+ scanView.querySelector("iframe,img")?.remove();
  $("scanLink").removeAttribute("href");
+ $("scanLink").hidden=true;
+ if(previewBlob)URL.revokeObjectURL(previewBlob);
+ previewBlob="";
  $("scanTitle").textContent="";
  scanView.classList.remove("expanded");
  $("scanExpand").textContent="Expand";
 };
-$("masterBody").addEventListener("click",event=>{
+$("masterBody").addEventListener("click",async event=>{
  const button=event.target.closest("button[data-scan]");
- if(!button||locked)return;
- let url;
- try{url=new URL(button.dataset.scan)}catch{return alert("Invalid attachment link.")}
- if(!["https://drive.google.com","https://docs.google.com"].includes(url.origin))return alert("Unsupported attachment link.");
- const id=url.pathname.match(/\/d\/([\w-]+)(?:\/|$)/)?.[1]||url.searchParams.get("id");
- if(!id||!/^[-\w]+$/.test(id))return alert("Missing Drive file ID.");
- const src=new URL("https://drive.google.com/file/d/"+id+"/preview");
- if(url.searchParams.has("resourcekey"))src.searchParams.set("resourcekey",url.searchParams.get("resourcekey"));
+ if(!button||locked||scanView.open)return;
+ const seq=++previewSeq;
  $("scanTitle").textContent=currentUser.name+" · "+button.textContent;
- $("scanLink").href=src.href.replace("/preview","/view");
- const frame=document.createElement("iframe");
- frame.title="Attachment preview";
- frame.src=src.href;
- scanView.querySelector("footer").before(frame);
+ $("viewMsg").textContent="Loading saved scan…";
  scanView.showModal();
+ try{
+  const {mime,base64}=await rpc("preview",{recordId:button.dataset.scan,idx:Number(button.dataset.idx)});
+  if(seq!==previewSeq||locked||!scanView.open)return;
+  if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(mime)||!base64)throw Error();
+  const raw=atob(base64),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  const pdf=mime==="application/pdf";
+  if(pdf&&!raw.slice(0,1024).includes("%PDF-"))throw Error();
+  previewBlob=URL.createObjectURL(new Blob([bytes],{type:mime}));
+  const frame=document.createElement(pdf?"iframe":"img");
+  frame.title="Attachment preview";
+  if(!pdf)frame.style.cssText="width:100%;flex:1;min-height:0;object-fit:contain";
+  frame.src=previewBlob;
+  scanView.querySelector("footer").before(frame);
+  $("viewMsg").textContent="Signed in as "+currentUser.name+" · ";
+  $("scanLink").href=previewBlob;
+  $("scanLink").download=button.dataset.name;
+  $("scanLink").hidden=false;
+ }catch{
+  if(seq===previewSeq&&scanView.open)$("viewMsg").textContent="Preview unavailable. Check that the attachment is saved, then refresh and retry.";
+ }
 });
 function deptMatch(f){const d=$("deptFilter").value;return !d||d===(f.department||"unset")}
 function renderMasterTable() {
   const q = ($("masterSearch").value || "").toLowerCase();
   const list = state.files.filter(f => deptMatch(f) && (state.masterFilter === "all" || f.status === state.masterFilter) && (!q || f.fileNo.toLowerCase().includes(q) || f.subject.toLowerCase().includes(q)));
   $("masterBody").innerHTML = list.map(f => {
-    const atts = (f.attachments || []).map(a => `<button type="button" data-scan="${esc(a.url)}" class="badge badge-blue" style="cursor:pointer;border:0" title="Preview attachment">📄 ${esc(a.name)}${a.bytes?" · "+scanSize(a.bytes):""}</button>`).join(" ");
+    const atts = (f.attachments || []).map((a,i) => `<button type="button" data-scan="${esc(f.id)}" data-idx="${i}" data-name="${esc(a.name)}" class="badge badge-blue" style="cursor:pointer;border:0" title="Preview attachment">📄 ${esc(a.name)}${a.bytes?" · "+scanSize(a.bytes):""}</button>`).join(" ");
     return `<tr>
       <td><strong>${esc(f.fileNo)}</strong></td>
       <td><span class="badge badge-blue">${esc(f.department||"Unassigned")}</span></td><td>${esc(f.subject)}</td>
