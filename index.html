@@ -289,7 +289,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="loginView">
  <div class="login-card">
-  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.3</p></div>
+  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.4</p></div>
   <div id="loginAlert" role="alert" class="alert-box hidden"></div>
   <form id="pinLogin" class="hidden">
    <p id="trustLabel"></p>
@@ -709,6 +709,22 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 <div id="scanStatus" role="status" class="toast hidden" style="z-index:250"></div>
 <div id="toast" class="toast hidden"></div>
 
+<style>
+#scanView{margin:auto;padding:0;width:min(1100px,96vw);height:92vh;height:92dvh;max-width:100vw;max-height:100dvh;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px}
+#scanView[open]{display:flex;flex-direction:column}
+#scanView::backdrop{background:#050914cc}
+#scanView.expanded{width:100vw;height:100dvh;border-radius:0}
+#scanView header{display:flex;align-items:center;gap:8px;padding:12px}
+#scanTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scanView iframe{width:100%;flex:1;min-height:0;border:0;background:#303134}
+#scanView footer{padding:9px 14px;font-size:12px;color:var(--muted)}
+#scanView a{color:var(--accent)}
+body:has(#scanView[open]){overflow:hidden}
+</style>
+<dialog id="scanView" aria-labelledby="scanTitle">
+<header><strong id="scanTitle"></strong><button class="btn btn-outline btn-sm" id="scanExpand">Expand</button><button class="btn btn-outline btn-sm" autofocus id="scanClose">✕ Close</button></header>
+<footer>Preview unavailable? Check your Google Drive access or <a id="scanLink" target="_blank" rel="noopener noreferrer">open in Drive ↗</a>.</footer>
+</dialog>
 <script>
 const LS_STATE = "ecfts_v32_clean_state_v1";
 const LS_CFG = "ecfts_v32_clean_cfg_v1";
@@ -844,7 +860,7 @@ async function rpc(op,fields={}){
  const r=await fetch(url,{method:"POST",credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify({...fields,op,token:bearer})});
  const j=await r.json();
  if(!j.ok){
-  if(j.error==="SESSION_ENDED"&&!locked){locked=true;document.body.style.visibility="hidden";location.replace(location.pathname)}
+  if(j.error==="SESSION_ENDED"&&!locked){locked=true;scanView.close();document.body.style.visibility="hidden";location.replace(location.pathname)}
   throw Error(j.error||"Service unavailable");
  }
  return j;
@@ -904,7 +920,7 @@ $("pinLogin").onsubmit=e=>{e.preventDefault();sign33("pin")};
 async function lockWorkspace(event){
  if(locked)return;
  if(event&&dirty&&!await saveAll()&&!confirm("Not saved. Discard your changes and sign out?"))return;
- locked=true;document.body.style.visibility="hidden";
+ locked=true;scanView.close();document.body.style.visibility="hidden";
  if(event)localStorage.removeItem(trustKey);
  const finish=()=>location.replace(location.pathname);
  const timer=setTimeout(finish,25000);
@@ -1224,11 +1240,39 @@ window.setMasterFilter = (val, btn) => {
   renderMasterTable();
 };
 
+const scanView=$("scanView");
+$("scanClose").onclick=()=>scanView.close();
+$("scanExpand").onclick=()=>{$("scanExpand").textContent=scanView.classList.toggle("expanded")?"Restore":"Expand"};
+scanView.onclose=()=>{
+ scanView.querySelector("iframe")?.remove();
+ $("scanLink").removeAttribute("href");
+ $("scanTitle").textContent="";
+ scanView.classList.remove("expanded");
+ $("scanExpand").textContent="Expand";
+};
+$("masterBody").addEventListener("click",event=>{
+ const button=event.target.closest("button[data-scan]");
+ if(!button||locked)return;
+ let url;
+ try{url=new URL(button.dataset.scan)}catch{return alert("Invalid attachment link.")}
+ if(!["https://drive.google.com","https://docs.google.com"].includes(url.origin))return alert("Unsupported attachment link.");
+ const id=url.pathname.match(/\/d\/([\w-]+)(?:\/|$)/)?.[1]||url.searchParams.get("id");
+ if(!id||!/^[-\w]+$/.test(id))return alert("Missing Drive file ID.");
+ const src=new URL("https://drive.google.com/file/d/"+id+"/preview");
+ if(url.searchParams.has("resourcekey"))src.searchParams.set("resourcekey",url.searchParams.get("resourcekey"));
+ $("scanTitle").textContent=button.textContent;
+ $("scanLink").href=src.href.replace("/preview","/view");
+ const frame=document.createElement("iframe");
+ frame.title="Attachment preview";
+ frame.src=src.href;
+ scanView.querySelector("footer").before(frame);
+ scanView.showModal();
+});
 function renderMasterTable() {
   const q = ($("masterSearch").value || "").toLowerCase();
   const list = state.files.filter(f => (state.masterFilter === "all" || f.status === state.masterFilter) && (!q || f.fileNo.toLowerCase().includes(q) || f.subject.toLowerCase().includes(q)));
   $("masterBody").innerHTML = list.map(f => {
-    const atts = (f.attachments || []).map(a => `<a href="${esc(a.url)}" target="_blank" class="badge badge-blue" style="text-decoration:none;">📄 ${esc(a.name)}${a.bytes?" · "+scanSize(a.bytes):""}</a>`).join(" ");
+    const atts = (f.attachments || []).map(a => `<button type="button" data-scan="${esc(a.url)}" class="badge badge-blue" style="cursor:pointer;border:0" title="Preview attachment">📄 ${esc(a.name)}${a.bytes?" · "+scanSize(a.bytes):""}</button>`).join(" ");
     return `<tr>
       <td><strong>${esc(f.fileNo)}</strong></td>
       <td>${esc(f.subject)}</td>
