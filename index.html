@@ -289,7 +289,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="loginView">
  <div class="login-card">
-  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.2</p></div>
+  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.3</p></div>
   <div id="loginAlert" role="alert" class="alert-box hidden"></div>
   <form id="pinLogin" class="hidden">
    <p id="trustLabel"></p>
@@ -683,7 +683,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
       </div>
       <div class="form-group"><label>Subject *</label><input id="fmSub" class="form-control" required /></div>
       <div class="form-group"><label>Date &amp; Time *</label><input type="datetime-local" id="fmDt" class="form-control" required /></div>
-      <div class="form-group"><label>Attach Scanned PDF / Photo (Auto Drive Upload)</label><input type="file" id="fmFile" class="form-control" accept=".pdf,image/*" /></div>
+      <div class="form-group"><label>Attach scanned PDF / photo · Auto-compress to 300–400 KB when possible</label><input type="file" id="fmFile" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" /></div>
       <div class="form-group"><label>Remarks</label><textarea id="fmRem" class="form-control" rows="2"></textarea></div>
       <div class="flex justify-between mt-3"><button type="button" class="btn btn-outline" onclick="closeModal('fileModal')">Cancel</button><button type="submit" class="btn btn-accent">Save File</button></div>
     </form>
@@ -704,8 +704,9 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
   </div>
 </div>
 
-<input type="file" id="quickUploadInp" class="hidden" accept=".pdf,image/*" />
+<input type="file" id="quickUploadInp" class="hidden" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" />
 <input type="file" id="importJsonInp" class="hidden" accept=".json,application/json" />
+<div id="scanStatus" role="status" class="toast hidden" style="z-index:250"></div>
 <div id="toast" class="toast hidden"></div>
 
 <script>
@@ -1015,7 +1016,7 @@ setInterval(()=>{if(dirty&&!failed&&$("asToggle").checked)void saveAll()},2500);
 window.addEventListener("online",()=>{if(dirty&&!conflict&&$("asToggle").checked)void saveAll()});
 window.addEventListener("pagehide",()=>{if(!locked&&bearer&&verifiedEndpoint){navigator.sendBeacon(verifiedEndpoint,JSON.stringify({op:"lock",token:bearer}))}});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
-window.addEventListener("beforeunload",e=>{if(dirty&&!locked){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if((dirty||uploadingScan)&&!locked){e.preventDefault();e.returnValue=""}});
 $("asToggle").onchange=()=>{if(!failed)indicator($("asToggle").checked?(dirty?"Unsaved changes":"Up to date"):"Auto-save OFF")};
 
 async function loadCloud(){
@@ -1227,13 +1228,13 @@ function renderMasterTable() {
   const q = ($("masterSearch").value || "").toLowerCase();
   const list = state.files.filter(f => (state.masterFilter === "all" || f.status === state.masterFilter) && (!q || f.fileNo.toLowerCase().includes(q) || f.subject.toLowerCase().includes(q)));
   $("masterBody").innerHTML = list.map(f => {
-    const atts = (f.attachments || []).map(a => `<a href="${esc(a.url)}" target="_blank" class="badge badge-blue" style="text-decoration:none;">📄 ${esc(a.name)}</a>`).join(" ");
+    const atts = (f.attachments || []).map(a => `<a href="${esc(a.url)}" target="_blank" class="badge badge-blue" style="text-decoration:none;">📄 ${esc(a.name)}${a.bytes?" · "+scanSize(a.bytes):""}</a>`).join(" ");
     return `<tr>
       <td><strong>${esc(f.fileNo)}</strong></td>
       <td>${esc(f.subject)}</td>
       <td><span class="badge badge-muted">${esc(f.entryType)}</span><div style="font-size:11px; color:var(--muted);">${fmtDT(f.createdAt)}</div></td>
       <td><span class="badge ${f.status==='Closed'?'badge-red':'badge-green'}">${f.status}</span><div style="font-size:11px; color:var(--muted);">${esc(f.currentLocation)}</div>${duration(pending(f))}</td>
-      <td>${atts || '<span style="color:var(--muted);">—</span>'}<div><button class="btn btn-outline btn-sm mt-2" onclick="triggerUpload('${f.id}')">+ Upload</button></div></td>
+      <td>${atts || '<span style="color:var(--muted);">—</span>'}<div><button class="btn btn-outline btn-sm mt-2" onclick="triggerUpload('${f.id}')" title="Scans are compressed before upload when possible">+ Upload</button></div></td>
       <td>${esc(f.remarks || "—")}</td>
       <td style="white-space:nowrap;">
         <button class="btn btn-outline btn-sm" onclick="openTrack('${f.id}')">Track</button> <button class="btn btn-outline btn-sm" onclick="openFileModal('${f.id}')">Edit</button>
@@ -1526,11 +1527,147 @@ window.markReturned=(fid,mid)=>{
 };
 
 // Modals & Drive Upload
-async function uploadDrive(file,fileNo){
- if(file.size>10*1024*1024)throw Error("Use a file smaller than 10 MB.");
- const base64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(",")[1]);r.onerror=rej;r.readAsDataURL(file)});
- const data=await rpc("upload",{fileNo,fileName:file.name,mimeType:file.type,base64});
- return {name:data.fileName,url:data.fileUrl};
+const scanTarget=396000,scanLimit=10*1024*1024;
+const scanSize=n=>n>=1000000?(n/1000000).toFixed(2)+" MB":Math.ceil(n/1000)+" KB";
+let pdfReady=null;
+async function scanPDFLibrary(){
+ if(!pdfReady)pdfReady=(async()=>{
+  const response=await fetch("./pdf-lib-1.17.1.txt");
+  if(!response.ok)throw Error("PDF component unavailable");
+  const text=(await response.text()).split("=== GZIP BASE64 ===")[1];
+  const zipped=Uint8Array.from(atob(text),s=>s.charCodeAt(0));
+  const bytes=await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const sha=await crypto.subtle.digest("SHA-256",bytes);
+  if(Array.from(new Uint8Array(sha),x=>x.toString(16).padStart(2,"0")).join("")!=="ec275dddf968265abc9daed74026f5d940278b6af3c6adc897530380cbe0ce44")throw Error("PDF component integrity check failed");
+  const script=document.createElement("script"),url=URL.createObjectURL(new Blob([bytes],{type:"text/javascript"}));
+  try{
+   await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;script.src=url;document.head.append(script)});
+   if(!window.PDFLib?.PDFDocument)throw Error("PDF component unavailable");
+   return window.PDFLib;
+  }finally{script.remove();URL.revokeObjectURL(url)}
+ })().catch(err=>{pdfReady=null;throw err});
+ return pdfReady;
+}
+async function scanJPEG(source,target){
+ const w=source.width,h=source.height,long=Math.max(w,h);
+ if(!w||!h||w*h>42000000)throw Error("Image dimensions too large");
+ const canvas=document.createElement("canvas");
+ let edge=Math.min(long,2800),best=null;
+ try{
+  for(;;){
+   canvas.width=Math.max(1,Math.round(w*edge/long));canvas.height=Math.max(1,Math.round(h*edge/long));
+   const ctx=canvas.getContext("2d",{alpha:false});
+   ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+   ctx.drawImage(source,0,0,canvas.width,canvas.height);
+   const encode=q=>new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("JPEG encoding failed")),"image/jpeg",q));
+   const low=await encode(.65);
+   if(!best||low.size<best.size)best=low;
+   if(low.size<=target){
+    let a=.65,b=.94;
+    for(let step=0;step<5;step++){
+     const q=step?(a+b)/2:b,img=await encode(q);
+     if(img.size<=target){best=img;a=q;if(q===b)break}else b=q;
+    }
+    return best;
+   }
+   if(edge<=1650)return best;
+   edge=Math.max(1650,Math.floor(edge*Math.max(.7,Math.min(.91,Math.sqrt(target/low.size)*.97))));
+  }
+ }finally{canvas.width=canvas.height=1}
+}
+async function compressPhoto(file){
+ const image=await createImageBitmap(file,{imageOrientation:"from-image"});
+ try{
+  const result=await scanJPEG(image,scanTarget);
+  return result.size<file.size?new File([result],file.name.replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"}):file;
+ }finally{image.close()}
+}
+async function compressPDF(file){
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ if(/\/ByteRange\s*\[|\/FT\s*\/Sig\b|\/DocMDP\b/.test(new TextDecoder("latin1").decode(bytes)))throw Error("Signed PDF");
+ const L=await scanPDFLibrary(),doc=await L.PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
+ const name=L.PDFName.of,images=[],masks=new Set();
+ const field=(o,k)=>String(o.get(name(k))||"");
+ for(const [ref,obj] of doc.context.enumerateIndirectObjects()){
+  const d=obj instanceof L.PDFDict?obj:obj.dict;
+  if(!(d instanceof L.PDFDict))continue;
+  if(d.has(name("ByteRange"))||field(d,"FT")==="/Sig"||field(d,"Type")==="/Sig"||d.has(name("Perms")))throw Error("Signed PDF");
+  if(!(obj instanceof L.PDFRawStream)||field(d,"Subtype")!=="/Image")continue;
+  for(const k of ["Mask","SMask"])if(d.has(name(k)))masks.add(field(d,k));
+  const w=+field(d,"Width"),h=+field(d,"Height"),filter=field(d,"Filter"),space=field(d,"ColorSpace");
+  if(!w||!h||w*h>22000000||obj.contents.length<16000||field(d,"BitsPerComponent")!=="8")continue;
+  if(!["/DeviceRGB","/DeviceGray"].includes(space)||!["/DCTDecode","/FlateDecode"].includes(filter))continue;
+  if(["Mask","SMask","ImageMask","Decode","DecodeParms","OC","Alternates","StructParent"].some(k=>d.has(name(k))))continue;
+  images.push({ref,obj,w,h,filter,space});
+ }
+ const eligible=images.filter(x=>!masks.has(String(x.ref)));
+ if(!eligible.length||eligible.length>80)throw Error("No suitable scan images");
+ const total=eligible.reduce((sum,x)=>sum+x.obj.contents.length,0);
+ const budget=Math.max(0,scanTarget-Math.max(12000,file.size-total));
+ let changed=0;
+ for(const x of eligible){
+  let source;
+  try{
+   if(x.filter==="/DCTDecode"){
+    source=await createImageBitmap(new Blob([x.obj.contents],{type:"image/jpeg"}),{imageOrientation:"none"});
+    if(source.width!==x.w||source.height!==x.h)continue;
+   }else{
+    const n=x.space==="/DeviceRGB"?3:1;
+    const raw=L.decodePDFRawStream(x.obj).decode();
+    if(raw.length!==x.w*x.h*n)continue;
+    source=document.createElement("canvas");source.width=x.w;source.height=x.h;
+    const ctx=source.getContext("2d"),img=ctx.createImageData(x.w,x.h);
+    for(let j=0,k=0;j<raw.length;j+=n,k+=4){
+     img.data[k]=raw[j];img.data[k+1]=raw[j+(n===3?1:0)];img.data[k+2]=raw[j+n-1];img.data[k+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+   }
+   const jpg=await scanJPEG(source,Math.floor(budget*x.obj.contents.length/total));
+   if(jpg.size>=x.obj.contents.length)continue;
+   const embed=await L.JpegEmbedder.for(new Uint8Array(await jpg.arrayBuffer()));
+   await embed.embedIntoContext(doc.context,x.ref);changed++;
+  }finally{if(source?.close)source.close();else if(source)source.width=source.height=1}
+ }
+ if(!changed)return file;
+ const result=await doc.save({updateFieldAppearances:false});
+ if(result.length>=file.size)return file;
+ const check=await L.PDFDocument.load(result,{updateMetadata:false,throwOnInvalidObject:true});
+ if(check.getPageCount()!==doc.getPageCount())throw Error("Page count mismatch");
+ return new File([result],file.name,{type:"application/pdf"});
+}
+async function prepareScan(file){
+ const pdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name);
+ if(!pdf&&!/^image\/(png|jpe?g|webp)$/i.test(file.type))throw Error("Please select a PDF, JPG, PNG or WebP scan.");
+ if(!file.size||file.size>32*1024*1024)throw Error("Choose a non-empty scan up to 32 MB.");
+ if(pdf&&!file.type)file=new File([file],file.name,{type:"application/pdf"});
+ if(file.size<=400000)return file;
+ let result=file,reason="";
+ try{result=pdf?await compressPDF(file):await compressPhoto(file)}
+ catch(err){reason=err.message==="Signed PDF"?"Signed PDF. Original preserved. ":"Unable to compress safely. "}
+ if(result.size>scanLimit)throw Error("This scan exceeds 10 MB after processing. Split it into smaller files.");
+ if(result.size>400000){
+  const which=result===file?"original":"compressed copy";
+  if(!confirm(reason+"400 KB target not reached. Upload the "+which+" ("+scanSize(result.size)+")?"))return null;
+ }
+ return result;
+}
+let uploadingScan=false;
+async function uploadDrive(original,fileNo){
+ if(uploadingScan)throw Error("Please wait for the current scan to finish.");
+ uploadingScan=true;
+ const status=$("scanStatus");
+ try{
+  status.textContent="Preparing scan · "+scanSize(original.size);status.classList.remove("hidden");
+  const file=await prepareScan(original);
+  if(!file)return null;
+  const sizes=scanSize(original.size)+" → "+scanSize(file.size);
+  status.textContent="Uploading to Drive · "+sizes;
+  const base64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(",")[1]);r.onerror=rej;r.readAsDataURL(file)});
+  const data=await rpc("upload",{fileNo,fileName:file.name,mimeType:file.type,base64});
+  toast("Uploaded · "+sizes);
+  return {name:data.fileName,url:data.fileUrl,bytes:file.size,originalBytes:original.size};
+ }finally{uploadingScan=false;status.classList.add("hidden")}
 }
 window.triggerUpload = fid => { quickUploadTarget = fid; $("quickUploadInp").click(); };
 $("quickUploadInp").addEventListener("change", async e => {
@@ -1539,6 +1676,7 @@ $("quickUploadInp").addEventListener("change", async e => {
   if (!file || !f) return;
   try {
     const att = await uploadDrive(file, f.fileNo);
+    if(!att)return;
     f.attachments = f.attachments || []; f.attachments.push(att);
     markDirty(); renderAll();
   } catch (err) { toast("Upload Error: " + err.message); }
@@ -1563,13 +1701,15 @@ $("fileForm").onsubmit=async e=>{
   const fi=$("fmFile").files[0],btn=e.target.querySelector('[type=submit]');
   if(btn.disabled)return;
   btn.disabled=true;
+  const cancelButtons=$("fileModal").querySelectorAll('button[type="button"], .card-header button');
+  cancelButtons.forEach(b=>b.disabled=true);
   try{
-    if(fi){const a=await uploadDrive(fi,fileNo);(obj.attachments??=[]).push(a)}
+    if(fi){const a=await uploadDrive(fi,fileNo);if(!a)return;(obj.attachments??=[]).push(a)}
     Object.assign(obj,fields);
     if(!old)state.files.unshift(obj);
     closeModal("fileModal");markDirty();renderAll();
   }catch(err){alert("Could not save file: "+err.message)}
-  finally{btn.disabled=false}
+  finally{btn.disabled=false;cancelButtons.forEach(b=>b.disabled=false)}
 };
 window.openCloseModal=id=>{
   const f=state.files.find(x=>x.id===id);
