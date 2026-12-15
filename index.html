@@ -219,6 +219,8 @@
   .legend-pill.red { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.3); }
 
   /* Forms & Tables */
+  #fileForm .form-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); }
+  #fileForm .form-grid > *, #fmDt { min-width:0; }
   .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }
   .form-group { margin-bottom: 10px; }
   .form-group label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
@@ -289,7 +291,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="loginView">
  <div class="login-card">
-  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.6</p></div>
+  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.7</p></div>
   <div id="loginAlert" role="alert" class="alert-box hidden"></div>
   <form id="pinLogin" class="hidden">
    <p id="trustLabel"></p>
@@ -681,8 +683,11 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
         <div class="form-group"><label>File No. *</label><input id="fmNo" placeholder="Enter existing or new file number" class="form-control" required /></div>
         <div class="form-group"><label>Entry Type</label><select id="fmType" class="form-control"><option>Created New</option><option>Received / Diary Entry</option></select></div>
       </div>
-      <div class="form-group"><label for="fmDept">Department</label><select class="form-control" id="fmDept"><option>Electrical</option><option>Civil</option><option>HVAC</option><option value="">Unassigned</option></select></div><div class="form-group"><label>Subject *</label><input id="fmSub" class="form-control" required /></div>
-      <div class="form-group"><label>Date &amp; Time *</label><input type="datetime-local" id="fmDt" class="form-control" required /></div>
+      <div class="form-grid">
+        <div class="form-group"><label for="fmDept">Department</label><select class="form-control" id="fmDept"><option>Electrical</option><option>Civil</option><option>HVAC</option><option value="">Unassigned</option></select></div>
+        <div class="form-group"><label for="fmDt">Date &amp; Time *</label><input type="datetime-local" id="fmDt" class="form-control" required /></div>
+      </div>
+      <div class="form-group"><label>Subject *</label><input id="fmSub" class="form-control" required /></div>
       <div class="form-group"><label>Attach scanned PDF / photo · Auto-compress to 300–400 KB when possible</label><input type="file" id="fmFile" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" /></div>
       <div class="form-group"><label>Remarks</label><textarea id="fmRem" class="form-control" rows="2"></textarea></div>
       <div class="flex justify-between mt-3"><button type="button" class="btn btn-outline" onclick="closeModal('fileModal')">Cancel</button><button type="submit" class="btn btn-accent">Save File</button></div>
