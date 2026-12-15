@@ -682,10 +682,10 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
     <form id="fileForm">
       <input type="hidden" id="fmId" />
       <div class="form-grid">
-        <div class="form-group"><label>File No. *</label><input id="fmNo" placeholder="Enter existing or new file number" class="form-control" required /></div>
-        <div class="form-group"><label>Entry Type</label><select id="fmType" class="form-control"><option>Created New</option><option>Received / Diary Entry</option></select></div>
+        <div class="form-group"><label for="fmNo">File No. *</label><input id="fmNo" placeholder="Enter existing or new file number" class="form-control" required /></div>
+        <div class="form-group"><label for="fmType">Entry Type</label><select id="fmType" class="form-control"><option>Created New</option><option>Received / Diary Entry</option></select></div>
       </div>
-      <div class="form-group"><label>Subject *</label><input id="fmSub" class="form-control" required /></div>
+      <div class="form-group"><label for="fmSub">Subject *</label><input id="fmSub" class="form-control" required /></div>
       <div class="form-grid">
         <div class="form-group"><label for="fmDept">Department</label><select class="form-control" id="fmDept"><option>Electrical</option><option>Civil</option><option>HVAC</option><option value="">Unassigned</option></select></div>
         <div class="form-group"><label for="fmDt">Date &amp; Time *</label><input type="datetime-local" id="fmDt" class="form-control" required /></div>
