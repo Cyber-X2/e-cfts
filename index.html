@@ -289,7 +289,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="loginView">
  <div class="login-card">
-  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.4</p></div>
+  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.5</p></div>
   <div id="loginAlert" role="alert" class="alert-box hidden"></div>
   <form id="pinLogin" class="hidden">
    <p id="trustLabel"></p>
@@ -463,11 +463,11 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
             <button class="btn btn-sm btn-outline" data-mfilter="Active" onclick="setMasterFilter('Active', this)">Active</button>
             <button class="btn btn-sm btn-outline" data-mfilter="Closed" onclick="setMasterFilter('Closed', this)">Closed</button>
           </div>
-          <input id="masterSearch" class="form-control" style="max-width:260px;" placeholder="Search File No. or Subject..." oninput="renderMasterTable()" />
+          <select id="deptFilter" aria-label="Filter by department" class="form-control" style="max-width:190px" onchange="renderMasterTable()"><option value="">All Departments</option><option>Electrical</option><option>Civil</option><option>HVAC</option><option value="unset">Unassigned</option></select> <input id="masterSearch" class="form-control" style="max-width:260px;" placeholder="Search File No. or Subject..." oninput="renderMasterTable()" />
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>File No.</th><th>Subject</th><th>Entry Type &amp; Date</th><th>Status &amp; Location</th><th>Drive Scan</th><th>Remarks</th><th>Actions</th></tr></thead>
+            <thead><tr><th>File No.</th><th>Department</th><th>Subject</th><th>Entry Type &amp; Date</th><th>Status &amp; Location</th><th>Drive Scan</th><th>Remarks</th><th>Actions</th></tr></thead>
             <tbody id="masterBody"></tbody>
           </table>
         </div>
@@ -681,7 +681,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
         <div class="form-group"><label>File No. *</label><input id="fmNo" placeholder="Enter existing or new file number" class="form-control" required /></div>
         <div class="form-group"><label>Entry Type</label><select id="fmType" class="form-control"><option>Created New</option><option>Received / Diary Entry</option></select></div>
       </div>
-      <div class="form-group"><label>Subject *</label><input id="fmSub" class="form-control" required /></div>
+      <div class="form-group"><label for="fmDept">Department</label><select class="form-control" id="fmDept"><option>Electrical</option><option>Civil</option><option>HVAC</option><option value="">Unassigned</option></select></div><div class="form-group"><label>Subject *</label><input id="fmSub" class="form-control" required /></div>
       <div class="form-group"><label>Date &amp; Time *</label><input type="datetime-local" id="fmDt" class="form-control" required /></div>
       <div class="form-group"><label>Attach scanned PDF / photo · Auto-compress to 300–400 KB when possible</label><input type="file" id="fmFile" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" /></div>
       <div class="form-group"><label>Remarks</label><textarea id="fmRem" class="form-control" rows="2"></textarea></div>
@@ -1260,7 +1260,7 @@ $("masterBody").addEventListener("click",event=>{
  if(!id||!/^[-\w]+$/.test(id))return alert("Missing Drive file ID.");
  const src=new URL("https://drive.google.com/file/d/"+id+"/preview");
  if(url.searchParams.has("resourcekey"))src.searchParams.set("resourcekey",url.searchParams.get("resourcekey"));
- $("scanTitle").textContent=button.textContent;
+ $("scanTitle").textContent=currentUser.name+" · "+button.textContent;
  $("scanLink").href=src.href.replace("/preview","/view");
  const frame=document.createElement("iframe");
  frame.title="Attachment preview";
@@ -1268,14 +1268,15 @@ $("masterBody").addEventListener("click",event=>{
  scanView.querySelector("footer").before(frame);
  scanView.showModal();
 });
+function deptMatch(f){const d=$("deptFilter").value;return !d||d===(f.department||"unset")}
 function renderMasterTable() {
   const q = ($("masterSearch").value || "").toLowerCase();
-  const list = state.files.filter(f => (state.masterFilter === "all" || f.status === state.masterFilter) && (!q || f.fileNo.toLowerCase().includes(q) || f.subject.toLowerCase().includes(q)));
+  const list = state.files.filter(f => deptMatch(f) && (state.masterFilter === "all" || f.status === state.masterFilter) && (!q || f.fileNo.toLowerCase().includes(q) || f.subject.toLowerCase().includes(q)));
   $("masterBody").innerHTML = list.map(f => {
     const atts = (f.attachments || []).map(a => `<button type="button" data-scan="${esc(a.url)}" class="badge badge-blue" style="cursor:pointer;border:0" title="Preview attachment">📄 ${esc(a.name)}${a.bytes?" · "+scanSize(a.bytes):""}</button>`).join(" ");
     return `<tr>
       <td><strong>${esc(f.fileNo)}</strong></td>
-      <td>${esc(f.subject)}</td>
+      <td><span class="badge badge-blue">${esc(f.department||"Unassigned")}</span></td><td>${esc(f.subject)}</td>
       <td><span class="badge badge-muted">${esc(f.entryType)}</span><div style="font-size:11px; color:var(--muted);">${fmtDT(f.createdAt)}</div></td>
       <td><span class="badge ${f.status==='Closed'?'badge-red':'badge-green'}">${f.status}</span><div style="font-size:11px; color:var(--muted);">${esc(f.currentLocation)}</div>${duration(pending(f))}</td>
       <td>${atts || '<span style="color:var(--muted);">—</span>'}<div><button class="btn btn-outline btn-sm mt-2" onclick="triggerUpload('${f.id}')" title="Scans are compressed before upload when possible">+ Upload</button></div></td>
@@ -1285,7 +1286,7 @@ function renderMasterTable() {
         ${f.status === "Active" ? `<button class="btn btn-red btn-sm" onclick="openCloseModal('${f.id}')">Close</button>` : `<button class="btn btn-green btn-sm" onclick="reopenFile('${f.id}')">Reopen</button>`}
       </td>
     </tr>`;
-  }).join("") || `<tr><td colspan="7" style="text-align:center; color:var(--muted);">No files yet.</td></tr>`;
+  }).join("") || `<tr><td colspan="8" style="text-align:center; color:var(--muted);">No matching files.</td></tr>`;
 }
 
 function renderClosedTable() {
@@ -1730,6 +1731,7 @@ window.openFileModal=id=>{
   const f=state.files.find(x=>x.id===id);
   $("fileForm").reset();$("fmTitle").textContent=f?"Edit Master File":"New Master File";
   $("fmId").value=f?.id||"";$("fmNo").value=f?.fileNo||"";$("fmDt").value=f?.createdAt||nowISO();
+  $("fmDept").value=f?(f.department||""):"Electrical";
   $("fmSub").value=f?.subject||"";$("fmRem").value=f?.remarks||"";$("fmType").value=f?.entryType||"Created New";
   $("fileModal").classList.remove("hidden");$("fmNo").focus();
 };
@@ -1740,7 +1742,7 @@ $("fileForm").onsubmit=async e=>{
   if(!fileNo||!subject)return alert("Enter the file number and subject.");
   const dup=duplicate(fileNo,id);
   if(dup)return alert("Duplicate file number: "+dup.fileNo+" — "+dup.subject+" ("+dup.status+"). Edit the existing file or use another number.");
-  const fields={fileNo,subject,entryType:$("fmType").value,createdAt:$("fmDt").value,remarks:$("fmRem").value.trim()};
+  const fields={fileNo,subject,department:$("fmDept").value,entryType:$("fmType").value,createdAt:$("fmDt").value,remarks:$("fmRem").value.trim()};
   const obj=old||{id:"f_"+crypto.randomUUID(),status:"Active",currentLocation:"In Office",attachments:[],history:[]};
   const fi=$("fmFile").files[0],btn=e.target.querySelector('[type=submit]');
   if(btn.disabled)return;
@@ -1840,8 +1842,8 @@ function dlCSV(name, rows) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type:"text/csv" })); a.download = name; a.click();
 }
 window.exportMasterCSV = m => {
-  const list = m === "closed" ? state.files.filter(f => f.status === "Closed") : state.files;
-  dlCSV(m==="closed"?"CFTS_Closed.csv":"CFTS_Master.csv", [["File No","Subject","Type","Date","Status","Location","Remarks"], ...list.map(f=>[f.fileNo,f.subject,f.entryType,f.createdAt,f.status,f.currentLocation,f.remarks])]);
+  const list = m === "closed" ? state.files.filter(f => f.status === "Closed") : state.files.filter(deptMatch);
+  dlCSV(m==="closed"?"CFTS_Closed.csv":"CFTS_Master.csv", [["File No","Department","Subject","Type","Date","Status","Location","Remarks"], ...list.map(f=>[f.fileNo,f.department||"Unassigned",f.subject,f.entryType,f.createdAt,f.status,f.currentLocation,f.remarks])]);
 };
 window.exportMoveCSV = reg => {
   const rows = [["File No","Sent By","Sent To","Sent Date","Return Date","Purpose","Status","Remarks","Forwarded To","Forward Date","Closed","Pending Days"]];
