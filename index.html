@@ -270,6 +270,18 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 #tab-register th{text-transform:none}
 #exampleHeaders[hidden],body:not([data-role="Admin"]):not([data-role="Editor"]) #editHeaders{display:none!important}
 @media print{#editHeaders,#tab-register table tr>*:last-child{display:none!important}#tab-register th,#tab-register td{border:1px solid #333!important;white-space:normal}}
+#editRowModal .modal{max-width:760px}
+.datePair{display:flex;gap:6px;align-items:center}
+.datePair input[type=text],.datePair input[data-typed]{min-width:0;flex:1}
+.datePair input[type=date]{position:relative;width:40px;height:38px;cursor:pointer;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:transparent}
+.datePair input[type=date]::-webkit-datetime-edit{display:none}
+.datePair input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;cursor:pointer;background-position:center;background-size:19px 19px}
+[data-theme=dark] .datePair input[type=date]{color-scheme:dark}
+#regLedgerBody td{white-space:pre-wrap;overflow-wrap:anywhere}
+#regLedgerBody td:last-child{white-space:nowrap}
+.rowBtns{display:flex;align-items:center}
+#regEntryForm textarea,#rowEditor textarea{min-height:54px;resize:vertical}
+#regEntryForm [readonly],#rowEditor [readonly]{opacity:.75}
 </style>
 </head>
 <body>
@@ -277,7 +289,7 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
 <!-- ==================== LOGIN VIEW ==================== -->
 <div id="loginView">
  <div class="login-card">
-  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.1</p></div>
+  <div style="text-align:center;margin-bottom:18px"><h1>e-CFTS</h1><p>Engineering Department · V33.2</p></div>
   <div id="loginAlert" role="alert" class="alert-box hidden"></div>
   <form id="pinLogin" class="hidden">
    <p id="trustLabel"></p>
@@ -647,6 +659,9 @@ body[data-role="Viewer"] :is(#regEntryForm,[onclick^="openFileModal"]){display:n
   </div>
 </div>
 
+<div id="editRowModal" class="modal-backdrop hidden"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="rowTitle">
+<div class="card-header"><h3 id="rowTitle">Edit entry</h3><button class="btn btn-outline btn-sm" type="button" onclick="editingRow=null;closeModal('editRowModal')">Cancel</button></div>
+<form class="form-grid" id="rowEditor"></form></div></div>
 <div id="ledgerModal" class="modal-backdrop hidden"><form class="modal" id="newLedger">
 <div class="card-header"><h3 id="ledgerHeading">Create office register</h3><button type="button" class="btn btn-outline" onclick="closeModal('ledgerModal')">Cancel</button></div>
 <label class="form-group">Register name<input id="ledgerName" class="form-control" required></label>
@@ -1285,29 +1300,131 @@ window.selectRegister = id => {
 
 const oldHeads=["Date & Time","Reference","Particulars","Person","Quantity","Status","Remarks"];
 const rowValues=e=>e.cells||[e.dt,e.ref,e.desc,e.person,e.qty,e.status,e.remarks];
-function renderActiveRegister(){
-  const reg=state.registers.find(r=>r.id===state.activeRegId);
-  const form=$("regEntryForm");
-  if(!reg){form.replaceChildren();$("activeRegTitle").textContent="Use + Add New Register";$("regLedgerBody").replaceChildren();return}
-  const headers=reg.columns||oldHeads;
-  if(form.dataset.reg!==reg.id){
-    form.dataset.reg=reg.id;
-    form.innerHTML=headers.map((h,i)=>'<label class="form-group">'+esc(h)+'<input class="form-control" name="field'+i+'"></label>').join("")+'<div><button class="btn btn-accent">Add Register Entry</button></div>';
-  }
-  $("activeRegTitle").textContent=reg.name+" ("+reg.entries.length+" entries)";
-  $("regLedgerBody").closest("table").querySelector("thead").innerHTML="<tr>"+headers.map(h=>"<th>"+esc(h)+"</th>").join("")+"<th>Action</th></tr>";
-  $("regLedgerBody").innerHTML=reg.entries.map((e,i)=>'<tr>'+rowValues(e).map(x=>'<td>'+esc(x??"")+'</td>').join("")+'<td><button class="btn btn-red btn-sm" onclick="delRegEntry('+i+')">Delete</button></td></tr>').join("");
+const activeLedger=()=>state.registers.find(r=>r.id===state.activeRegId);
+const canEditRow=()=>["Admin","Editor"].includes(currentUser?.role);
+function headerKey(h){return h.toLowerCase().replace(/[\s._/:#()\-]+/g,"")}
+function dateHeader(h){return /(^|[^a-z])(date|dated|dt)(?![a-z])|दिनांक|दिनाँक|तारीख|तिथि/i.test(h)&&!(/time|समय/i.test(h))}
+function dateText(v){
+ const m=String(v||"").match(/^(\d{4})-(\d\d)-(\d\d)$/);
+ return m?m[3]+"-"+m[2]+"-"+m[1]:String(v??"");
 }
-$("regEntryForm").onsubmit=e=>{
-  e.preventDefault();
-  const r=state.registers.find(r=>r.id===state.activeRegId);
-  const cells=Array.from(new FormData(e.target).values(),v=>v.trim());
-  if(!r||!cells.some(Boolean))return alert("Enter at least one value.");
-  r.entries.unshift({cells});e.target.reset();markDirty();renderActiveRegister();
+function isoDate(v){
+ const m=dateText(v.trim()).match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+ if(!m)return "";
+ const d=m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");
+ return Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d?d:"";
+}
+function ledgerModel(r){
+ const cols=r.columns||oldHeads;
+ const serial=cols.findIndex(h=>/^(sr|sl|sn|sno|srno|slno|serial|serialno|serialnumber|srnumber|slnumber|serialnum|srnum|सक्रमांक|क्रम|क्रमसंख्या|क्रमांक|क्रसं|क्र)$/.test(headerKey(h)));
+ const note=cols.findIndex(h=>/^(remarks?|notes?|टिप्पणी|अभ्युक्ति|विवरणटिप्पणी)$/.test(headerKey(h)));
+ const numbers=r.entries.map(e=>String(e.autoSerial??(serial<0?"":rowValues(e)[serial]??"")).trim());
+ let high=Number(r.serialHigh)||0;
+ for(const n of numbers)if(/^\d+$/.test(n)&&Number.isSafeInteger(Number(n)))high=Math.max(high,Number(n));
+ const used=new Set(numbers.map(Number));let candidate=1;
+ for(let i=numbers.length-1;i>=0;i--)if(!numbers[i]){
+  while(used.has(candidate))candidate++;
+  numbers[i]=String(candidate);high=Math.max(high,candidate++);
+ }
+ const fields=cols.map((title,i)=>({title,i,kind:i===serial?"serial":i===note?"note":dateHeader(title)?"date":"text"}));
+ if(serial<0)fields.unshift({title:"Sr. No.",kind:"serial",i:-1});
+ if(note<0)fields.push({title:"Remarks",kind:"note",i:-1});
+ function values(e,index){
+  const cells=rowValues(e);
+  return fields.map(f=>{
+   if(f.kind==="serial")return numbers[index];
+   const v=f.i<0?e.extraRemark:(f.kind==="note"&&!cells[f.i]?e.extraRemark:cells[f.i]);
+   return f.kind==="date"?dateText(v):String(v??"");
+  });
+ }
+ return {fields,values,numbers,high,serial,note};
+}
+function datePair(input){
+ const box=input.parentElement,cal=box.querySelector('[type=date]');
+ cal.onclick=()=>{try{cal.showPicker?.()}catch{}};
+ input.oninput=()=>{cal.value=isoDate(input.value);input.setCustomValidity("")};
+ cal.onchange=()=>{input.value=dateText(cal.value);input.setCustomValidity("")};
+}
+function rowFields(form,model,values,edit){
+ form.innerHTML=model.fields.map((f,i)=>{
+  const id=form.id+"_"+i,v=esc(values?.[i]??"");
+  const attrs='class="form-control" data-cell id="'+id+'"';
+  let html='<input '+attrs+' value="'+v+'">';
+  if(f.kind==="serial")html='<input '+attrs+' readonly value="'+(edit?v:model.high+1)+'">';
+  if(f.kind==="note")html='<textarea '+attrs+' rows="2" placeholder="Optional">'+v+'</textarea>';
+  if(f.kind==="date")html='<div class="datePair"><input '+attrs+' data-typed placeholder="DD-MM-YYYY" value="'+v+'"><input type="date" aria-label="Choose '+esc(f.title)+' from calendar" value="'+isoDate(values?.[i]||"")+'"></div>';
+  return '<div class="form-group"><label for="'+id+'">'+esc(f.title)+(f.kind==="serial"?" · Auto":"")+'</label>'+html+'</div>';
+ }).join("")+'<div class="rowBtns"><button type="submit" class="btn btn-accent">'+(edit?"Save changes":"Add Register Entry")+'</button></div>';
+ form.querySelectorAll("[data-typed]").forEach(datePair);
+}
+function renderActiveRegister(){
+ const r=activeLedger(),form=$("regEntryForm"),body=$("regLedgerBody");
+ if(!r){form.replaceChildren();form.dataset.reg="";$("activeRegTitle").textContent="Use + Add New Register";body.replaceChildren();return}
+ const m=ledgerModel(r);
+ if(form.dataset.reg!==r.id){
+  form.dataset.reg=r.id;rowFields(form,m,null,false);
+ }else form.querySelector("[readonly]").value=m.high+1;
+ $("activeRegTitle").textContent=r.name+" ("+r.entries.length+" entries)";
+ body.closest("table").querySelector("thead").innerHTML="<tr>"+m.fields.map(h=>"<th>"+esc(h.title)+"</th>").join("")+'<th class="no-print">Action</th></tr>';
+ body.innerHTML=r.entries.map((e,i)=>'<tr>'+m.values(e,i).map(x=>'<td>'+esc(x)+'</td>').join("")+'<td class="no-print">'+(canEditRow()?'<button class="btn btn-outline btn-sm" onclick="editRegEntry('+i+')">Edit</button> <button class="btn btn-red btn-sm" onclick="delRegEntry('+i+')">Delete</button>':'')+'</td></tr>').join("");
+}
+let editingRow=null;
+window.editRegEntry=i=>{
+ const r=activeLedger();if(!canEditRow()||!r?.entries[i])return;
+ const m=ledgerModel(r);editingRow={reg:r,entry:r.entries[i]};
+ $("rowTitle").textContent=r.name+" · Edit #"+m.numbers[i];
+ rowFields($("rowEditor"),m,m.values(r.entries[i],i),true);
+ $("editRowModal").classList.remove("hidden");
+ $("rowEditor").querySelector("textarea")?.focus();
 };
+function saveRow(form,edit){
+ const r=activeLedger();
+ if(!r||!currentUser||currentUser.role==="Viewer")return;
+ const i=edit?r.entries.indexOf(editingRow?.entry):-1;
+ if(edit&&(!canEditRow()||editingRow.reg!==r||i<0))return alert("Reopen the entry.");
+ const m=ledgerModel(r),old=edit?r.entries[i]:null;
+ const inputs=Array.from(form.querySelectorAll("[data-cell]"));
+ const cells=old?[...rowValues(old)]:[];
+ const serial=old?m.numbers[i]:String(m.high+1);
+ let extra=old?.extraRemark??"",filled=false;
+ for(const [j,f] of m.fields.entries()){
+  const field=inputs[j];
+  let value=field.value;
+  if(f.kind==="serial")value=serial;
+  else{
+   if(value.trim())filled=true;
+   if(f.kind==="date"&&value.trim()){
+    const prev=old&&rowValues(old)[f.i];
+    if(old&&value===dateText(prev))value=prev??"";
+    else{
+     const iso=isoDate(value);
+     if(!iso){field.setCustomValidity("Enter a valid date in DD-MM-YYYY format.");field.reportValidity();return}
+     value=dateText(iso);
+    }
+   }
+  }
+  if(f.i>=0)cells[f.i]=value;else if(f.kind==="note")extra=value;
+ }
+ if(!filled)return alert("Enter a value besides the automatic serial number.");
+ const entry={...old,cells,autoSerial:serial};
+ if(m.note<0&&extra)entry.extraRemark=extra;else delete entry.extraRemark;
+ if(edit){
+  r.entries[i]=entry;editingRow=null;closeModal("editRowModal");
+ }else{
+  r.entries.unshift(entry);form.dataset.reg="";
+ }
+ markDirty();renderActiveRegister();
+}
+$("regEntryForm").onsubmit=e=>{e.preventDefault();saveRow(e.target,false)};
+$("rowEditor").onsubmit=e=>{e.preventDefault();saveRow(e.target,true)};
 window.delRegEntry=i=>{
-  const reg=state.registers.find(r=>r.id===state.activeRegId);
-  if(reg&&confirm("Delete this entry?")){reg.entries.splice(i,1);markDirty();renderActiveRegister()}
+ const r=activeLedger();if(!canEditRow()||!r?.entries[i])return;
+ const m=ledgerModel(r);
+ if(confirm("Delete entry #"+m.numbers[i]+"?")){
+  r.serialHigh=m.high;
+  r.entries.forEach((e,n)=>{e.autoSerial=m.numbers[n]});
+  r.entries.splice(i,1);markDirty();renderActiveRegister();
+ }
 };
 let editingLedger=null;
 const officeExample=["Sr. No.","Date","Subject","Purpose","Machine","Remark"];
@@ -1340,7 +1457,7 @@ function headerDialog(reg){
   $("ledgerName").readOnly=!!reg;
   $("colCount").readOnly=!!reg;
   $("exampleHeaders").hidden=!!reg;
-  $("headerNote").textContent=reg?"Rename headers in their existing order. Each column keeps its entries.":"Type the headers in the order you want them printed. You can change every name in the example.";
+  $("headerNote").textContent=reg?"Rename headers in their existing order. Each column keeps its entries.":"Use Date or दिनांक for calendar entry. Sr. No. and Remarks appear automatically if omitted.";
   $("ledgerHeading").textContent=reg?"Edit column headers":"Create office register";
   $("saveLedger").textContent=reg?"Save headers":"Create register";
   const values=reg?(reg.columns||oldHeads):[];
@@ -1359,11 +1476,13 @@ $("newLedger").onsubmit=e=>{
   if(!columns.length||columns.length!==$("colCount").valueAsNumber||!columns.every(Boolean)||new Set(columns.map(keyNo)).size!==columns.length)return alert("Use distinct, non-empty column names.");
   if(editingLedger){
     if(columns.length!==(editingLedger.columns||oldHeads).length)return alert("Keep the existing column count.");
-    const fields=[...$("regEntryForm").querySelectorAll("input")].map(el=>el.value);
+    const fields=[...$("regEntryForm").querySelectorAll("[data-cell]")].map(el=>el.value);
+    const before=ledgerModel(editingLedger),after=ledgerModel({...editingLedger,columns});
+    if(editingLedger.entries.length&&(before.serial!==after.serial||before.note!==after.note))return alert("Keep the serial and remarks columns in place when renaming existing headers.");
     editingLedger.columns=columns;
     $("regEntryForm").dataset.reg="";
     renderActiveRegister();
-    $("regEntryForm").querySelectorAll("input").forEach((el,i)=>el.value=fields[i]||"");
+    $("regEntryForm").querySelectorAll("[data-cell]").forEach((el,i)=>{if(!el.readOnly&&fields.length===$("regEntryForm").querySelectorAll("[data-cell]").length){el.value=fields[i]||"";if(el.oninput)el.oninput()}});
     closeModal("ledgerModal");markDirty();return;
   }
   if(!name||state.registers.some(r=>keyNo(r.name)===keyNo(name)))return alert("Choose a unique register name.");
@@ -1547,8 +1666,10 @@ window.exportMoveCSV = reg => {
 };
 window.exportActiveRegCSV = () => {
   const reg = state.registers.find(r => r.id === state.activeRegId); if (!reg) return;
-  dlCSV(reg.name.replace(/[\\/:*?"<>|]/g,"_")+".csv",[reg.columns||oldHeads,...reg.entries.map(rowValues)]);
+  const m=ledgerModel(reg);
+  dlCSV(reg.name.replace(/[\\/:*?"<>|]/g,"_")+".csv",[m.fields.map(f=>f.title),...reg.entries.map((e,i)=>m.values(e,i))]);
 };
 </script>
 </body>
 </html>
+
